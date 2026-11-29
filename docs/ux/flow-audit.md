@@ -14,6 +14,7 @@ From a prepared worktree (`pnpm agent:new <name>` or `pnpm agent:setup`):
    `pnpm test:browser --grep "customer navigation does not expose staff health"`
 2. Start the app on this worktree's local backend with an empty upload token:
    `UPLOADTHING_TOKEN= pnpm dev`
+   Wait for "Convex functions ready!": the web server restarts once before that.
 3. In another terminal: `pnpm ux:audit`
 
 The recorder signs in with local fixture identities, creates its own data, and
