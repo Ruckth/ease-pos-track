@@ -8,10 +8,13 @@ import { formatClock, type Annotation, type MediaItem } from "@/lib/types";
 import { localizeError, useI18n } from "@/lib/i18n";
 import { MEDIA_ANNOTATION_MAX_LENGTH, mediaUxCopy } from "@/lib/media-ux-copy";
 
+/** Note list controls grow to 44 px on touch screens, like Button. */
+const touchSize = "size-9 [@media(pointer:coarse)]:size-11";
+
 function labelChipClass(active = false, touchTarget = false) {
   return cn(
     "inline-flex shrink-0 items-center justify-center rounded-full bg-primary font-bold text-primary-foreground transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-    touchTarget ? "size-9 text-xs" : "size-5 text-[11px]",
+    touchTarget ? `${touchSize} text-xs` : "size-5 text-[11px]",
     active && "ring-2 ring-amber-400/80",
   );
 }
@@ -271,7 +274,7 @@ export function AnnotationList({
                         setError("");
                       });
                     }}
-                    className="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className={`inline-flex ${touchSize} shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
                   >
                     <Pencil className="size-4" aria-hidden="true" />
                   </button>
@@ -280,7 +283,7 @@ export function AnnotationList({
                     aria-label={t("deleteComment", { label: annotation.label })}
                     disabled={deletingId === annotation.id}
                     onClick={() => setConfirmDeleteNote(annotation)}
-                    className="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                    className={`inline-flex ${touchSize} shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50`}
                   >
                     {deletingId === annotation.id ? (
                       <Loader2 className="size-4 animate-spin" aria-hidden="true" />
