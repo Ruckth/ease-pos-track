@@ -65,6 +65,18 @@ for (const change of ["Remove note remotely", "Archive remotely"] as const) {
   });
 }
 
+test("Ticket note list controls have 44 px touch targets", async () => {
+  const { context, page, errors } = await harness("case=note-list", { width: 390, height: 664 }, "en", { isMobile: true, hasTouch: true });
+  try {
+    const list = page.getByRole("region", { name: "Note list" });
+    for (const name of [`${copy("en", "showComment", { label: 1 })} · Listed note`, copy("en", "editComment", { label: 1 }), copy("en", "deleteComment", { label: 1 })]) {
+      const bounds = await list.getByRole("button", { name, exact: true }).boundingBox();
+      assert.ok(bounds && bounds.width >= 44 && bounds.height >= 44, `${name} has a 44 px touch target`);
+    }
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
 test("discarding an unsaved note resets the viewer when a Ticket stays open after archive", async () => {
   const { context, page, errors } = await harness("case=removed-note");
   try {

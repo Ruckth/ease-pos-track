@@ -8,6 +8,7 @@ import type { TicketAdapter } from "../../src/features/tickets/operations";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { LanguageProvider, useI18n } from "../../src/lib/i18n";
+import { AnnotationList } from "../../src/components/annotation-notes";
 import { CameraCaptureDialog } from "../../src/components/camera-capture-dialog";
 import { MediaUploadField } from "../../src/components/media-upload";
 import { MediaViewer, type MediaViewerHandle } from "../../src/components/media-viewer";
@@ -108,6 +109,14 @@ function NoteChanges() {
     {archived && <p>Archived</p>}
     <MediaViewer ref={viewer} media={media} annotations={notes} readOnly={archived}
       onCreateAnnotation={async () => {}} onUpdateAnnotation={async () => {}} onDeleteAnnotation={async () => {}} />
+  </section>;
+}
+
+function NoteListHarness() {
+  const notes: Annotation[] = [{ id: "listed-note", label: 1, mediaIndex: 0, kind: "point", x: .5, y: .5, text: "Listed note", createdAt: 1 }];
+  return <section aria-label="Note list">
+    <AnnotationList annotations={notes} deletedAnnotations={[]} onFocus={() => {}}
+      onUpdate={async () => {}} onDelete={async () => {}} onRestore={async () => {}} />
   </section>;
 }
 
@@ -299,6 +308,7 @@ function Harness() {
     {(!only || only === "rows") && <Rows />}
     {(!only || only === "notices") && <Notices />}
     {only === "removed-note" && <NoteChanges />}
+    {only === "note-list" && <NoteListHarness />}
     {only === "media-upload-drag" && <MediaUploadDragHarness />}
     {only === "camera-capture" && <CameraCaptureHarness />}
     {only === "viewer-grouped-video" && <GroupedVideoHarness />}
