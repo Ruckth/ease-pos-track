@@ -803,6 +803,35 @@ test("phone staff search closes before a private commit and reopens for a differ
   } finally { await context.close(); }
 });
 
+test("phone staff Archive offers Back to Tickets, and a copied reference is confirmed beside it", async () => {
+  const { page, context, errors } = await open("staff", "en", context => context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: baseURL }));
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${baseURL}/staff?project=POS&view=queue`);
+    await page.getByRole("heading", { level: 1, name: copy("en", "queueTitle"), exact: true }).waitFor();
+    await openHeaderMenu(page, copy("en", "queueMore"));
+    await page.getByRole("menuitemradio", { name: copy("en", "archive"), exact: true }).click();
+    await page.waitForURL(url => url.searchParams.get("filter") === "archive");
+    await page.getByRole("heading", { level: 1, name: copy("en", "archive"), exact: true }).waitFor();
+    const back = page.getByRole("button", { name: copy("en", "detailBack"), exact: true });
+    const box = (await back.boundingBox())!;
+    assert.ok(box.height >= 44, `Back to Tickets is ${box.height}px high`);
+    await back.click();
+    await page.waitForURL(url => !url.searchParams.has("filter"));
+    await page.getByRole("heading", { level: 1, name: copy("en", "queueTitle"), exact: true }).waitFor();
+    await page.waitForFunction(() => document.activeElement?.id === "staff-results-heading");
+
+    await page.locator("#staff-ticket-results button[data-ticket-id]").first().click();
+    const reference = page.locator("#staff-ticket-detail").getByRole("button", { name: new RegExp(`^${copy("en", "copy")} POS-\\d+$`) });
+    await reference.click();
+    await page.locator("#staff-ticket-detail").getByRole("status").filter({ hasText: copy("en", "ticketCopied") }).waitFor();
+    const number = (await reference.getAttribute("aria-label"))!.slice(copy("en", "copy").length + 1);
+    await page.waitForFunction(async expected => await navigator.clipboard.readText() === expected, number);
+    assert.equal(await page.locator("[data-sonner-toast]").count(), 0);
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
 test("older note history reaches event 31 without advancing the Ticket history cursor", async () => {
   const staff = await open("staff", "en");
   try {

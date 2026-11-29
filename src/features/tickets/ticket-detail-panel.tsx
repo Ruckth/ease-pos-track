@@ -1,6 +1,5 @@
-import { ArrowLeft, ArrowRight, Maximize2, Minimize2, ChevronDown, ChevronLeft, ChevronRight, Copy, LoaderCircle, LockKeyhole, Paperclip, Pencil, RotateCcw } from "lucide-react";
+import { ArrowLeft, ArrowRight, Maximize2, Minimize2, ChevronDown, ChevronLeft, ChevronRight, LoaderCircle, LockKeyhole, Paperclip, Pencil, RotateCcw } from "lucide-react";
 import { lazy, Suspense, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
-import { toast } from "sonner";
 import type { Id } from "@convex/_generated/dataModel";
 import { AnnotationList, DescriptionWithTags } from "@/components/annotation-notes";
 import type { MediaViewerHandle } from "@/components/media-viewer";
@@ -234,10 +233,7 @@ function DetailContent(props: PanelProps & { ticket: Ticket; heading: string; vi
   return <div className="min-w-0 space-y-3 [overflow-wrap:anywhere] [&_button:not(.absolute)]:min-h-11">
     <header className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        {staff ? <TicketReferenceCopy reference={number} /> : <button type="button" className="-ms-1 inline-flex min-h-11 items-center gap-1.5 rounded-md px-1 font-mono text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`${t("copy")} ${number}`} onClick={async () => {
-          try { await navigator.clipboard.writeText(number); toast.success(t("ticketCopied")); }
-          catch { toast.error(t("ticketCopyFailed")); }
-        }}>{number}<Copy className="size-3.5" /></button>}
+        <TicketReferenceCopy reference={number} />
         {props.role === "staff" && !archived
           ? <StatusMenu status={ticket.status} busy={props.statusBusy} number={number} onSelect={status => props.onMove(ticket._id, status)} />
           : statusBadge}
