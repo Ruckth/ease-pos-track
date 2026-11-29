@@ -8,9 +8,13 @@ at **8/10 or higher**.
 
 From a prepared worktree (`pnpm agent:new <name>` or `pnpm agent:setup`):
 
-1. Start the app on this worktree's local backend with an empty upload token:
+1. Configure local fixtures and seed this worktree's backend once. The quickest
+   way is one short browser check, which sets the local-only fixture settings
+   (media cleanup disabled) and seeds the POS and APP Projects:
+   `pnpm test:browser --grep "customer navigation does not expose staff health"`
+2. Start the app on this worktree's local backend with an empty upload token:
    `UPLOADTHING_TOKEN= pnpm dev`
-2. In another terminal: `pnpm ux:audit`
+3. In another terminal: `pnpm ux:audit`
 
 The recorder signs in with local fixture identities, creates its own data, and
 writes a video per flow plus a screenshot and step log per step to
@@ -42,7 +46,7 @@ Look at the videos and screenshots, not the code. Weights:
 
 - Task success and efficiency against the budget above: 3
 - Clarity of copy, hierarchy, next action and status wording: 2
-- Feedback and recovery (loading, empty, error, validation, undo/confirm): 2
+- Response and recovery (loading, empty, error, validation, undo/confirm): 2
 - Phone (390px): no overflow, ≥44px targets, one surface at a time: 1.5
 - Accessibility (keyboard, visible focus, labels, focus return, non-colour cues): 1
 - Thai parity (translated, wraps without breaking layout): 0.5

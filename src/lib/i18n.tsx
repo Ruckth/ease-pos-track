@@ -241,6 +241,7 @@ const en = {
   feedWaitingUpdate: "Waiting for your update",
   threadWaitingUpdateHint: "Staff haven’t asked a specific question yet. Share an update or ask what they need.",
   threadWriteUpdate: "Write an update",
+  draftLocked: "This Ticket is being sent, so notes can't be added right now.",
   boardMoveWaiting: "Waiting",
   threadYou: "You", threadTeam: "Track Ease team", threadStaff: "Staff", threadCustomer: "Customer",
   threadReply: "Reply", threadReplyTo: "Reply to {{name}} · {{date}}",
@@ -810,6 +811,7 @@ const th: Record<keyof typeof en, string> = {
   feedWaitingUpdate: "รอข้อมูลเพิ่มเติมจากคุณ",
   threadWaitingUpdateHint: "ทีมงานยังไม่ได้ระบุคำถาม คุณส่งข้อมูลเพิ่มเติมหรือถามทีมงานว่าต้องการข้อมูลอะไรได้",
   threadWriteUpdate: "เขียนข้อความอัปเดต",
+  draftLocked: "กำลังส่ง Ticket นี้ จึงเพิ่มโน้ตไม่ได้ในตอนนี้",
   boardMoveWaiting: "รอข้อมูล",
   threadYou: "คุณ", threadTeam: "ทีม Track Ease", threadStaff: "เจ้าหน้าที่", threadCustomer: "ลูกค้า",
   threadReply: "ตอบกลับ", threadReplyTo: "ตอบกลับ {{name}} · {{date}}",
@@ -1196,6 +1198,7 @@ export function useI18n() { const value = useContext(I18nContext); if (!value) t
 /** Stable server and client error codes mapped to localized copy. */
 const errorKeys: Record<string, Key> = {
   UNKNOWN_OUTCOME: "operationUnknown",
+  DRAFT_LOCKED: "draftLocked",
   SESSION_EXPIRED: "sessionExpired",
   INCORRECT_PASSWORD: "incorrectPassword",
   AUTH_RATE_LIMITED: "rateLimited",

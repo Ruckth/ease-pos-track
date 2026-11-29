@@ -110,6 +110,11 @@ export const MediaViewer = forwardRef<
   const [saving, setSaving] = useState(false);
   // Confirms a saved note beside the viewer's controls; a toast could cover them or the form's Submit on phones.
   const [savedNoteIndex, setSavedNoteIndex] = useState<number | null>(null);
+  useEffect(() => {
+    if (savedNoteIndex === null) return;
+    const timer = window.setTimeout(() => setSavedNoteIndex(null), 3000);
+    return () => window.clearTimeout(timer);
+  }, [savedNoteIndex]);
   const [repositioning, setRepositioning] = useState(false);
   const [listOpen, setListOpen] = useState(false);
   const [editText, setEditText] = useState<string | null>(null);

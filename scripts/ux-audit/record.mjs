@@ -32,7 +32,9 @@ const allowedPorts = Object.values(ports).map(String);
 const output = resolve(process.env.AUDIT_OUTPUT ?? join(root, "test-results/ux-audit"));
 const only = (process.env.AUDIT_CASES ?? "").split(",").filter(Boolean);
 async function session(identity) {
-  const result = await convex.mutation(api.auth.signInLocalFixture, identity);
+  const result = await convex.mutation(api.auth.signInLocalFixture, identity).catch(error => {
+    throw new Error("Local fixture sign-in failed. Configure and seed this worktree first (docs/ux/flow-audit.md).", { cause: error });
+  });
   assert.equal(result.status, "complete");
   return { token: result.tokens.accessToken, refresh: result.tokens.refreshToken };
 }
@@ -555,17 +557,14 @@ const flows = {
     await hit(fallback);
     await customerPage.getByRole("heading", { name: fixture.noQuestion.title, exact: true }).waitFor();
     await shot("waiting-without-question-detail");
-    const update = customerPage.getByRole("button", { name: "Write an update", exact: true });
-    if (await update.count()) {
-      await hit(update);
-      assert.equal(await replyField.evaluate(el => document.activeElement === el), true);
-      const updateText = "The issue still happens after every restart. What else would help?";
-      await field(replyField, updateText);
-      await hit(b("sendReply"));
-      await customerPage.getByText(t("replySent"), { exact: true }).first().waitFor();
-      assert.ok((await read(fixture.noQuestion._id)).latestReply?.answeredCustomerRequest);
-      await shot("waiting-update-sent");
-    }
+    await hit(customerPage.getByRole("button", { name: t("threadWriteUpdate"), exact: true }));
+    assert.equal(await replyField.evaluate(el => document.activeElement === el), true);
+    const updateText = "The issue still happens after every restart. What else would help?";
+    await field(replyField, updateText);
+    await hit(b("sendReply"));
+    await customerPage.getByText(t("replySent"), { exact: true }).first().waitFor();
+    assert.ok((await read(fixture.noQuestion._id)).latestReply?.answeredCustomerRequest);
+    await shot("waiting-update-sent");
   },
 
   async F5({ page, t, b, byRef, fixture, hit, shot, obs, finish, drag, phone, language, inspectFocus, detailBack }) {
@@ -742,10 +741,6 @@ const flows = {
     await hit(dialog().getByLabel(t("confirmCustomerEligibility"), { exact: true }));
     // The link contains a disposable credential. Mask it in video, screenshots and DOM evidence.
     await page.addStyleTag({ content: "output { font-size: 0 !important } output::before { content: 'Single-use invitation link'; font-size: 12px }" });
-    await page.evaluate(() => {
-      const mask = () => document.querySelectorAll("output").forEach(output => output.setAttribute("data-audit-sensitive", ""));
-      new MutationObserver(mask).observe(document.body, { childList: true, subtree: true });
-    });
     await hit(b("createInviteLink"));
     const link = await dialog().locator("output").innerText();
     await shot("invite-link-created");

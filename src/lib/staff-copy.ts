@@ -60,6 +60,7 @@ const en = {
   urgencyRule: "Low 1–25 · Medium 26–50 · High 51–75 · Critical 76–100",
   urgencyInvalid: "Enter a whole number from 1 to 100, or leave it empty to clear.",
   copyManual: (shortcut: string) => `Copying is unavailable here. The reference is selected; press ${shortcut} to copy it.`,
+  copyManualTouch: "Copying is unavailable here. The reference is selected; touch and hold it to copy.",
   reference: "Ticket reference",
   // Project
   manageProject: "Manage Project",
@@ -142,6 +143,7 @@ const th: typeof en = {
   urgencyRule: "ต่ำ 1–25 · ปานกลาง 26–50 · สูง 51–75 · วิกฤต 76–100",
   urgencyInvalid: "กรอกจำนวนเต็ม 1 ถึง 100 หรือเว้นว่างเพื่อล้างค่า",
   copyManual: shortcut => `คัดลอกอัตโนมัติไม่ได้ เลือกหมายเลขไว้แล้ว กด ${shortcut} เพื่อคัดลอก`,
+  copyManualTouch: "คัดลอกอัตโนมัติไม่ได้ เลือกหมายเลขไว้แล้ว แตะค้างเพื่อคัดลอก",
   reference: "หมายเลข Ticket",
   manageProject: "จัดการโปรเจกต์",
   removeTitle: (name, project) => `นำ ${name} ออกจาก ${project}?`,
