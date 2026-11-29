@@ -1533,6 +1533,9 @@ for (const language of ["en", "th"] as const) test(`keyboard pin placement and a
     await surface.press("Enter");
     await dialog.getByPlaceholder(copy(language, "describeIssue")).fill("Keyboard placement");
     await dialog.getByRole("button", { name: copy(language, "savePin"), exact: true }).press("Enter");
+    // The saved note is confirmed inside the viewer; no toast covers its controls or the composer's Submit.
+    await dialog.getByRole("status").filter({ hasText: copy(language, "pinAdded") }).first().waitFor();
+    assert.equal(await page.locator("[data-sonner-toast]").count(), 0);
     const marker = dialog.getByRole("button", { name: `${copy(language, "comment", { label: 1 })}: Keyboard placement`, exact: true });
     await marker.press("Enter");
     await dialog.getByRole("button", { name: copy(language, "repositionPin"), exact: true }).press("Enter");

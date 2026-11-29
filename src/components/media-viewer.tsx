@@ -108,6 +108,8 @@ export const MediaViewer = forwardRef<
   const [draftText, setDraftText] = useState("");
   const [draftError, setDraftError] = useState("");
   const [saving, setSaving] = useState(false);
+  // Confirms a saved note beside the viewer's controls; a toast could cover them or the form's Submit on phones.
+  const [savedNoteIndex, setSavedNoteIndex] = useState<number | null>(null);
   const [repositioning, setRepositioning] = useState(false);
   const [listOpen, setListOpen] = useState(false);
   const [editText, setEditText] = useState<string | null>(null);
@@ -484,6 +486,7 @@ export const MediaViewer = forwardRef<
     setActionError("");
     try {
       await onCreateAnnotation({ ...draft, text: draftText.trim() });
+      setSavedNoteIndex(draft.mediaIndex);
       setDraft(null);
       setDraftText("");
       setDraftError("");
@@ -511,6 +514,7 @@ export const MediaViewer = forwardRef<
   const editingDraft = Boolean(draft && !repositioning);
   const placementStatus = activeIsVideo ? copy.videoModeStatus : copy.imageModeStatus;
   const modeStatusText = movingId ? copy.moveModeStatus : editingDraft ? copy.draftModeStatus : placementStatus;
+  const noteSaved = savedNoteIndex === selectedIndex && !draft && !movingId;
 
   const draftTargetCaption = draft
     ? draft.time !== undefined
@@ -545,7 +549,9 @@ export const MediaViewer = forwardRef<
       <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
         <p className="mr-auto text-sm leading-5 text-muted-foreground">
           {movingId || annotateMode ? (
-            <span role="status">{modeStatusText}</span>
+            <span role="status">{noteSaved ? `${t("pinAdded")} · ` : ""}{modeStatusText}</span>
+          ) : noteSaved ? (
+            <span role="status" className="font-medium text-foreground">{t("pinAdded")}</span>
           ) : (
             <span className={workspace ? "max-sm:sr-only" : undefined}>
               {selectedIndex + 1} / {media.length}
@@ -607,6 +613,7 @@ export const MediaViewer = forwardRef<
             variant="outline"
             onClick={() => {
               setAnnotateMode(true);
+              setSavedNoteIndex(null);
               setOpenId(null);
               setListOpen(false);
               setActionError("");
