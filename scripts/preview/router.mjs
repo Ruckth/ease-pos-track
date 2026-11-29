@@ -51,8 +51,8 @@ function escapeHtml(value) {
 function statusPage({ mode, active, previous, lastCheck }) {
   const item = (label, value) => `<dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd>`;
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Track Ease preview status</title><style>body{color-scheme:light dark;font:16px/1.5 system-ui;margin:5vw;max-width:48rem}
-dt{font-weight:650;margin-top:.7rem}dd{margin-left:0;overflow-wrap:anywhere}</style><main><h1>Track Ease preview status</h1>
+<title>Track Trace preview status</title><style>body{color-scheme:light dark;font:16px/1.5 system-ui;margin:5vw;max-width:48rem}
+dt{font-weight:650;margin-top:.7rem}dd{margin-left:0;overflow-wrap:anywhere}</style><main><h1>Track Trace preview status</h1>
 <p><a href="/">Open preview</a> · <a href="/__preview/prototype">Open offline prototype</a></p><dl>
 ${item("Serving", mode === "app" ? `App slot ${active.name.toUpperCase()} · synthetic data` : "Offline workflow prototype")}
 ${active ? item("Active SHA", active.sha) + item("Worktree snapshot digest", active.snapshot) + Object.entries(active.integrations).map(([key, value]) => item(key, value)).join("") : ""}
@@ -82,7 +82,7 @@ export function createPreviewRouter({ directory, prototype = fallbackFile }) {
     try { html = readFileSync(prototype, "utf8"); }
     catch { html = readFileSync(fallbackFile, "utf8"); }
     res.writeHead(200, { ...headers, "content-type": "text/html; charset=utf-8", "content-security-policy": csp(null),
-      "x-track-ease-preview": "prototype" });
+      "x-track-trace-preview": "prototype" });
     res.end(method === "HEAD" ? undefined : html);
   }
 
@@ -128,7 +128,7 @@ export function createPreviewRouter({ directory, prototype = fallbackFile }) {
       }
       res.writeHead(upstream.statusCode, { ...headers,
         "content-type": upstream.headers["content-type"] ?? "application/octet-stream",
-        "content-security-policy": csp(slot), "x-track-ease-preview": slot.name, "x-track-ease-preview-sha": slot.sha });
+        "content-security-policy": csp(slot), "x-track-trace-preview": slot.name, "x-track-trace-preview-sha": slot.sha });
       upstream.pipe(res);
     });
     app.on("timeout", () => app.destroy());

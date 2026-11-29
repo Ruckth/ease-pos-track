@@ -8,7 +8,7 @@ import { z } from "zod";
 import { t3ReleaseIdPattern, t3ProviderNames } from "../../shared/t3-doctor";
 
 const source = dirname(fileURLToPath(import.meta.url));
-const executable = "track-ease-t3";
+const executable = "track-trace-t3";
 const skillFile = "SKILL.md";
 const manifestFile = "manifest.json";
 const releaseSig = "manifest.release.sig";
@@ -61,18 +61,18 @@ function hash(bytes: Buffer) {
 
 function skillPath(spec: Spec) {
   const parent = spec.compatibility.provider === "codex" ? ".agents" : ".claude";
-  return `${parent}/skills/track-ease-t3/${skillFile}`;
+  return `${parent}/skills/track-trace-t3/${skillFile}`;
 }
 
 function skill(spec: Spec) {
   const provider = t3ProviderNames[spec.compatibility.provider];
   const invocation = spec.compatibility.provider === "claude" ? "disable-model-invocation: true\n" : "";
   return `---
-name: track-ease-t3
-description: Verify the read-only Track Ease connection for a selected Project in T3 Code with ${provider}.
+name: track-trace-t3
+description: Verify the read-only Track Trace connection for a selected Project in T3 Code with ${provider}.
 ${invocation}---
 
-# Track Ease connection
+# Track Trace connection
 
 Use release ${spec.releaseId} and setup ${spec.compatibility.id} with ${provider} on the selected Mac.
 Ask for the approved Project key and the local path to the verified ${executable} executable.
@@ -89,13 +89,13 @@ If secure entry is unavailable, stop. Keep personal keys out of chat, clipboard,
 Run doctor PROJECT from the workspace and show its deployment, account, Project, expiry, and compatibility.
 Require a successful doctor response before calling the connection verified. This key authorizes doctor only.
 
-For disconnect, have the user revoke the selected key in Track Ease Settings and confirm local removal with
+For disconnect, have the user revoke the selected key in Track Trace Settings and confirm local removal with
 uninstall PROJECT --confirm. If remote revocation cannot be confirmed, surface the Settings URL on reconnect.
 `;
 }
 
 function build(spec: Spec, dir: string) {
-  const scratch = mkdtempSync(join(tmpdir(), "track-ease-build-"));
+  const scratch = mkdtempSync(join(tmpdir(), "track-trace-build-"));
   try {
     const trust = join(scratch, "KitTrust.swift");
     const values = {
@@ -107,7 +107,7 @@ function build(spec: Spec, dir: string) {
     mkdirSync(dir, { mode: 0o700 });
     execFileSync("/usr/bin/swiftc", [
       "-O", "-target", `${spec.compatibility.architecture}-apple-macosx${spec.compatibility.macOS}`,
-      ...["Kit.swift", "Credentials.swift", "Doctor.swift", "TrackEaseT3.swift"].map(file => join(source, file)),
+      ...["Kit.swift", "Credentials.swift", "Doctor.swift", "TrackTraceT3.swift"].map(file => join(source, file)),
       trust, "-o", join(dir, executable),
     ], { stdio: "inherit" });
     writeFileSync(join(dir, skillFile), skill(spec), { flag: "wx" });

@@ -5,7 +5,7 @@
 Use Convex Auth v2. The first Owner signs in with Google as a pending identity before the operator binds the independently verified subject. Staff have global Project access in this single-team pilot. Configure the separate identity sender before invitations. Require fresh, single-use proof for sensitive operations. [Decision register](../../architecture/t3code-phase1/launch-contracts.html#decisions) · [Recent proof for sensitive actions](../../architecture/t3code-phase1/launch-contracts.html#identity) · [Authentication endpoints and repository policies](../../architecture/t3code-phase1/launch-contracts.html#endpoints) · [One cutover decision for both inventory outcomes](../../architecture/t3code-phase1/launch-contracts.html#cutover).
 
 
-Use Convex Auth v2 for all browser sessions. Staff choose Continue with Google. Track Ease admits an invited person to the team and grants Owner or Staff access. The Product Owner (accountable role) confirmed that there are no current users. Account migration can be omitted. First check for CLI callers, Tickets, media reservations and pending callbacks before retiring the shared password.
+Use Convex Auth v2 for all browser sessions. Staff choose Continue with Google. Track Trace admits an invited person to the team and grants Owner or Staff access. The Product Owner (accountable role) confirmed that there are no current users. Account migration can be omitted. First check for CLI callers, Tickets, media reservations and pending callbacks before retiring the shared password.
 
 ## What a staff member does
 
@@ -45,4 +45,4 @@ The implementation owner records pinned versions and a successful disposable-loc
 
 Before cutover, inventory non-user state and pending writes read-only. Keep unresolved legacy operations and media reservations under their original scope. Retire the old public password and raw session entry points before opening enrollment. A rollback pauses enrollment and automation, preserves event history and allows maintenance mode or the last compatible named-identity build. Any destructive shared reset or deployment is a separate operator decision. Run pnpm convex:local, pnpm check and the repository's local browser workflow with fake media providers. Record the Google callback test separately from fixture-based checks. [Local workflow](../../ticket-cli.md) · [Reset procedure](../../dev-reset.md).
 
-Updated 19 November 2026. Track Ease application baseline f745763. [HTML plan](../../architecture/t3code-phase1/01-staff-accounts.html).
+Updated 19 November 2026. Track Trace application baseline f745763. [HTML plan](../../architecture/t3code-phase1/01-staff-accounts.html).

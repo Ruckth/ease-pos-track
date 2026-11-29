@@ -372,7 +372,7 @@ export const readLocalDelivery = internalJobQuery({
 });
 
 const COPY: Record<ChallengePurpose, string> = {
-  "staff-invite": "confirm your Tackle Issue staff invitation / ยืนยันคำเชิญทีมงาน Tackle Issue",
+  "staff-invite": "confirm your Track Trace staff invitation / ยืนยันคำเชิญทีมงาน Track Trace",
   "staff-invite-create": "confirm creating a staff invitation / ยืนยันการสร้างคำเชิญทีมงาน",
   "staff-invite-reissue": "confirm reissuing a staff invitation / ยืนยันการออกคำเชิญทีมงานใหม่",
   "staff-role": "confirm a team role change / ยืนยันการเปลี่ยนบทบาททีม",
@@ -416,7 +416,7 @@ export const sendChallengeCode = identityAction("send-challenge")({
       method: "POST",
       headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
       body: JSON.stringify({
-        from, to: [delivery.to], subject: "Tackle Issue verification code / รหัสยืนยัน Tackle Issue",
+        from, to: [delivery.to], subject: "Track Trace verification code / รหัสยืนยัน Track Trace",
         text: `Use ${delivery.code} to ${COPY[delivery.purpose]}. It expires in 5 minutes.\n\nใช้รหัส ${delivery.code} ภายใน 5 นาที`,
       }),
       redirect: "error",

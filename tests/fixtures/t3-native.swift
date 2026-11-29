@@ -8,8 +8,8 @@ enum KitTrust {
     static let releaseId = "native-fixture"
     static let combinationId = "fixture-codex"
     static let deployment = "native-fixture"
-    static let settingsUrl = "https://track-ease.example.test/settings/t3"
-    static let gatewayOrigin = "https://track-ease.example.test"
+    static let settingsUrl = "https://track-trace.example.test/settings/t3"
+    static let gatewayOrigin = "https://track-trace.example.test"
 }
 
 @main
@@ -21,7 +21,7 @@ struct NativeChecks {
         settingsUrl: KitTrust.settingsUrl, publisher: "Fixture publisher", approvalSigner: "Fixture approver",
         compatibility: Compatibility(id: KitTrust.combinationId, provider: "codex", macOS: "26.0", architecture: "arm64",
                                      t3: "1.0", cli: "0.1", skill: "0.1"),
-        sha256: [:], installFiles: [".agents/skills/track-ease-t3/SKILL.md"]
+        sha256: [:], installFiles: [".agents/skills/track-trace-t3/SKILL.md"]
     )
 
     static func main() async {

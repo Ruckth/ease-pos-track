@@ -86,7 +86,7 @@ The [license page](https://shadcnstudio.com/license) and [repository license](ht
 
 ## Applying this to the existing A/B/C preview
 
-These labels and behaviors come from the original A/B/C HTML prototype reviewed on 15 November. The [delivered workspace preview](../ux/tackle-issue-preview.html) uses the selected Workspace direction.
+These labels and behaviors come from the original A/B/C HTML prototype reviewed on 15 November. The [delivered workspace preview](../ux/track-trace-preview.html) uses the selected Workspace direction.
 
 | Direction | Concrete recommendation | Mobile implication |
 | --- | --- | --- |

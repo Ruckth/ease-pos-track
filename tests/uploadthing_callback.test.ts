@@ -36,15 +36,15 @@ test("hosted real callbacks preserve explicit URLs and protected preview bypass"
 test("protected Vercel previews add the automation bypass only to the callback", () => {
   assert.equal(
     resolveUploadThingCallbackUrl({
-      VERCEL_URL: "track-ease-preview.vercel.app",
+      VERCEL_URL: "track-trace-preview.vercel.app",
       VERCEL_AUTOMATION_BYPASS_SECRET: "preview-secret",
     }),
-    "https://track-ease-preview.vercel.app/api/uploadthing?x-vercel-protection-bypass=preview-secret",
+    "https://track-trace-preview.vercel.app/api/uploadthing?x-vercel-protection-bypass=preview-secret",
   );
 });
 
 test("public deployments keep UploadThing automatic callback URL detection", () => {
-  assert.equal(resolveUploadThingCallbackUrl({ VERCEL_URL: "track-ease.vercel.app" }), undefined);
+  assert.equal(resolveUploadThingCallbackUrl({ VERCEL_URL: "track-trace.vercel.app" }), undefined);
 });
 
 test("an explicit callback URL remains available for non-Vercel hosts", () => {

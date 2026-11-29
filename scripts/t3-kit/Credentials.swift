@@ -42,6 +42,7 @@ struct MacKeychain {
     private let keychain: SecKeychain
     private let service: String
 
+    // Pre-rename Keychain service: installed hosts already store credentials under it.
     init(explicitKeychain: SecKeychain? = nil, service: String = "co.track-ease.t3-doctor") throws {
         // Headless provider sessions must fail cleanly instead of spawning an authorization prompt.
         guard SecKeychainSetUserInteractionAllowed(false) == errSecSuccess else { throw KitError.keychain }

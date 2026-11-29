@@ -46,8 +46,8 @@ export async function smoke({ port, slot, check, create = false }) {
       await open(browser, width, endpoints, slot, "en", async (page, context) => {
         const search = new URLSearchParams({ project: "POS", ticket: slot.seedTickets[0] });
         const response = await page.goto(`${stable}/staff?${search}`);
-        assert.equal(response?.headers()["x-track-ease-preview-sha"], slot.sha);
-        assert.equal(response?.headers()["x-track-ease-preview"], slot.name);
+        assert.equal(response?.headers()["x-track-trace-preview-sha"], slot.sha);
+        assert.equal(response?.headers()["x-track-trace-preview"], slot.name);
         await page.waitForURL(url => url.pathname === "/staff/login");
         await page.getByRole("button", { name: "owner@local.test", exact: true }).press("Enter");
         await page.getByRole("dialog").getByRole("heading", { name: "Printer needs review", exact: true }).waitFor();

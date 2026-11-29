@@ -17,7 +17,7 @@ export const GOOGLE_FLOW_TTL_MS = 15 * 60 * 1000;
 
 const RESERVED_USERNAMES = new Set([
   "admin", "administrator", "root", "system", "support", "owner", "staff", "help",
-  "security", "operator", "tackle", "trackease", "track-ease", "api", "null", "undefined",
+  "security", "operator", "tackle", "trackease", "track-ease", "tracktrace", "track-trace", "api", "null", "undefined",
 ]);
 
 /** Trim and lowercase on the server; reject anything outside the ASCII rule. */

@@ -11,7 +11,7 @@ const sources = join(root, "scripts/t3-kit");
 const platform = process.platform;
 
 test("native secure entry, scoped doctor, and isolated macOS Keychain", { skip: platform !== "darwin" }, () => {
-  const scratch = mkdtempSync(join(tmpdir(), "track-ease-native-fixture-"));
+  const scratch = mkdtempSync(join(tmpdir(), "track-trace-native-fixture-"));
   try {
     const exe = join(scratch, "native-check");
     execFileSync("/usr/bin/swiftc", [
@@ -26,7 +26,7 @@ test("native secure entry, scoped doctor, and isolated macOS Keychain", { skip: 
 });
 
 test("ephemeral signing and separate approval protect both provider kits", { skip: platform !== "darwin" }, () => {
-  const scratch = mkdtempSync(join(tmpdir(), "track-ease-signed-fixture-"));
+  const scratch = mkdtempSync(join(tmpdir(), "track-trace-signed-fixture-"));
   try {
     const release = generateKeyPairSync("ed25519");
     const approval = generateKeyPairSync("ed25519");
@@ -44,7 +44,7 @@ test("ephemeral signing and separate approval protect both provider kits", { ski
       mkdirSync(cwd);
       writeFileSync(configFile, JSON.stringify({
         releaseId: "fixture", deployment: "disposable-fixture", publisher: "Fixture release operator", approvalSigner: "Fixture maintainer",
-        gatewayOrigin: "https://track-ease.example.test", settingsUrl: "https://track-ease.example.test/settings/t3",
+        gatewayOrigin: "https://track-trace.example.test", settingsUrl: "https://track-trace.example.test/settings/t3",
         releaseKey: raw(release.publicKey), approvalKey: raw(approval.publicKey),
         compatibility: { id: `fixture-${provider}`, provider, macOS, architecture: arch, t3: "1.0", cli: "0.1", skill: "0.1" },
       }));
@@ -53,7 +53,7 @@ test("ephemeral signing and separate approval protect both provider kits", { ski
         assert.equal(result.status, 0, result.stderr);
       }
       const manifest = readFileSync(join(dir, "manifest.json"));
-      const binary = join(dir, "track-ease-t3");
+      const binary = join(dir, "track-trace-t3");
       const skillPath = join(dir, "SKILL.md");
       const sigPath = join(dir, "manifest.approval.sig");
       const archive = join(scratch, provider + ".zip");
@@ -76,7 +76,7 @@ test("ephemeral signing and separate approval protect both provider kits", { ski
       assert.equal(JSON.parse(inspect.stdout).approvedT3Version, "1.0");
       assert.notEqual(run(["install"]).status, 0);
       assert.equal(run(["install", "--confirm"]).status, 0);
-      assert.equal(readFileSync(join(cwd, parent, "skills", "track-ease-t3", "SKILL.md"), "utf8"), readFileSync(skillPath, "utf8"));
+      assert.equal(readFileSync(join(cwd, parent, "skills", "track-trace-t3", "SKILL.md"), "utf8"), readFileSync(skillPath, "utf8"));
       assert.notEqual(run(["install", "--confirm"]).status, 0);
       assert.match(run(["import", "POS"]).stderr, /Secure entry failed/);
       const originalSkill = readFileSync(skillPath);
