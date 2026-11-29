@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 export type OpenTicket = (id: Id<"tickets">, section?: "media") => void;
 
 /** One detail-opening control; moving stays a separate sibling group. Board lanes already show the status. */
-export function TicketCard({ item, onSelect, onMove, onRestore, handle, inLane = false, showUnscored = false, selected = false, busy = false }: {
+export function TicketCard({ item, onSelect, onMove, onRestore, handle, inLane = false, showUnscored = false, selected = false, busy = false, directMoves = false }: {
   item: TicketSummary;
   onSelect: OpenTicket;
   onMove?: (id: Id<"tickets">, status: TicketStatus) => void;
@@ -29,6 +29,7 @@ export function TicketCard({ item, onSelect, onMove, onRestore, handle, inLane =
   showUnscored?: boolean;
   selected?: boolean;
   busy?: boolean;
+  directMoves?: boolean;
 }) {
   const { t, language, formatDate } = useI18n();
   const s = useStaffCopy();
@@ -41,7 +42,7 @@ export function TicketCard({ item, onSelect, onMove, onRestore, handle, inLane =
     {item.annotationCount > 0 && <span className="inline-flex items-center gap-1 px-1 text-xs tabular-nums text-muted-foreground">
       <StickyNote aria-hidden className="size-3.5" />{s.notes(item.annotationCount)}
     </span>}
-    <TicketRowAction item={item} busy={busy} onMove={onMove} onRestore={onRestore} />
+    <TicketRowAction item={item} busy={busy} onMove={onMove} onRestore={onRestore} directMoves={directMoves} />
   </>;
 
   return (

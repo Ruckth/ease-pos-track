@@ -255,7 +255,7 @@ function NewPasswordFields({ password, confirmation, onPassword, onConfirmation,
 /** Invitation-bound signup, or adding the Project to the signed-in customer. */
 export function CustomerJoinPage({ invitation, signedInAs, onSignOut, onExistingAccount, onDone, initialUsername }: {
   invitation: string; signedInAs: "staff" | "pending" | "customer" | null;
-  onSignOut: () => Promise<void>; onExistingAccount: (username: string) => void; initialUsername?: string; onDone: (projectKey?: string) => void;
+  onSignOut: () => Promise<void>; onExistingAccount: (username: string) => void; initialUsername?: string; onDone: (projectKey: string) => Promise<void>;
 }) {
   const { t } = useI18n();
   const { preview, join, enroll } = useCustomerInvitation(invitation);
@@ -268,6 +268,12 @@ export function CustomerJoinPage({ invitation, signedInAs, onSignOut, onExisting
   const [busy, setBusy] = useState(false);
 
   if (!invitation) return <AuthLayout title={t("customerSignUp")}><Alert tone="info">{t("joinNeedsInvite")}</Alert></AuthLayout>;
+  // Redeeming the link invalidates the live preview before the workspace opens.
+  if (busy && preview?.status !== "ready") return <AuthLayout title={t("customerSignUp")}>
+    <p role="status" className="flex items-center gap-2 text-sm">
+      <Loader2 aria-hidden className="size-4 animate-spin" />{t("joiningProject")}
+    </p>
+  </AuthLayout>;
   if (preview === undefined) return <AuthLayout title={t("customerSignUp")}><Loader2 className="mx-auto animate-spin text-primary" aria-label={t("loadingWorkspace")} /></AuthLayout>;
   if (preview.status !== "ready") return <AuthLayout title={t("customerSignUp")}><Alert focus>{userErrorMessage(preview.status, t)}</Alert></AuthLayout>;
   const project = preview.projectName;
@@ -279,7 +285,7 @@ export function CustomerJoinPage({ invitation, signedInAs, onSignOut, onExisting
       <form className="space-y-4" onSubmit={async event => {
         event.preventDefault();
         setBusy(true);
-        try { await enroll({ invitation, username, displayName }); done(); }
+        try { await enroll({ invitation, username, displayName }); await done(); }
         catch (err) { setError(errorMessageKey(err)); }
         finally { setBusy(false); }
       }}>
@@ -314,7 +320,7 @@ export function CustomerJoinPage({ invitation, signedInAs, onSignOut, onExisting
     async function onJoin() {
       setBusy(true);
       setError(null);
-      try { await join({ invitation }); done(); }
+      try { await join({ invitation }); await done(); }
       catch (err) { setError(errorMessageKey(err)); }
       finally { setBusy(false); }
     }
@@ -340,7 +346,7 @@ export function CustomerJoinPage({ invitation, signedInAs, onSignOut, onExisting
     try {
       const result = await signUp({ invitation, username, displayName, password });
       if (result.status === "error") setError(errorMessageKey({ data: { code: result.userError.error } }));
-      else done();
+      else await done();
     } catch (err) { setError(errorMessageKey(err)); }
     finally { setBusy(false); }
   }

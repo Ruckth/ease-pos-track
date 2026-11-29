@@ -803,9 +803,12 @@ test("phone staff search closes before a private commit and reopens for a differ
   } finally { await context.close(); }
 });
 
-test("phone staff Archive offers Back to Tickets, and a copied reference is confirmed beside it", async () => {
-  const { page, context, errors } = await open("staff", "en", context => context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: baseURL }));
+test("phone staff Archive confirms the Ticket location and offers Back to Tickets", async () => {
+  const { page, context, errors, token } = await open("staff", "en", context => context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: baseURL }));
   try {
+    const { ticket } = await convex.mutation(api.tickets.createTextTicket, {
+      token, projectKey: "POS", title: `Phone archive ${crypto.randomUUID()}`, description: "", requestId: crypto.randomUUID(),
+    });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${baseURL}/staff?project=POS&view=queue`);
     await page.getByRole("heading", { level: 1, name: copy("en", "queueTitle"), exact: true }).waitFor();
@@ -821,14 +824,129 @@ test("phone staff Archive offers Back to Tickets, and a copied reference is conf
     await page.getByRole("heading", { level: 1, name: copy("en", "queueTitle"), exact: true }).waitFor();
     await page.waitForFunction(() => document.activeElement?.id === "staff-results-heading");
 
-    await page.locator("#staff-ticket-results button[data-ticket-id]").first().click();
-    const reference = page.locator("#staff-ticket-detail").getByRole("button", { name: new RegExp(`^${copy("en", "copy")} POS-\\d+$`) });
+    const row = page.locator(`#staff-ticket-results button[data-ticket-id="${ticket._id}"]`);
+    await row.click();
+    const detail = page.locator("#staff-ticket-detail");
+    const reference = detail.getByRole("button", { name: new RegExp(`^${copy("en", "copy")} POS-\\d+$`) });
     await reference.click();
     await page.locator("#staff-ticket-detail").getByRole("status").filter({ hasText: copy("en", "ticketCopied") }).waitFor();
     const number = (await reference.getAttribute("aria-label"))!.slice(copy("en", "copy").length + 1);
     await page.waitForFunction(async expected => await navigator.clipboard.readText() === expected, number);
     assert.equal(await page.locator("[data-sonner-toast]").count(), 0);
+    await detail.getByRole("button", { name: copy("en", "detailActions"), exact: true }).click();
+    await detail.getByRole("button", { name: copy("en", "archive"), exact: true }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: copy("en", "archive"), exact: true }).click();
+    await detail.getByRole("status").getByText(copy("en", "detailArchivedOutsideResults"), { exact: true }).waitFor();
+    await detail.getByRole("button", { name: copy("en", "detailBack"), exact: true }).click();
+    await row.waitFor({ state: "hidden" });
     assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+test("a Waiting Ticket without a specific question explains how to send an update", async () => {
+  const customer = await open("customer");
+  try {
+    const { page, token } = customer;
+    const projectId = seed.projects.find(project => project.key === "POS")!.id;
+    const title = `Waiting for an update ${crypto.randomUUID()}`;
+    const id = await convex.mutation(api.tickets.createTicket, {
+      token, projectId, title, description: "The checkout terminal keeps restarting.", media: [], requestId: crypto.randomUUID(),
+    });
+    const owner = await convex.mutation(api.auth.signInLocalFixture, { email: "owner@local.test" });
+    assert.equal(owner.status, "complete");
+    if (owner.status !== "complete") throw new Error("Owner fixture could not sign in");
+    const staffToken = owner.tokens.accessToken;
+    const ticket = await convex.query(api.tickets.getTicket, { token: staffToken, id });
+    assert.ok(ticket);
+    await convex.mutation(api.tickets.updateTicketStatus, { token: staffToken, id, status: "waiting", expectedVersion: ticket.version });
+
+    await page.getByRole("button", { name: copy("en", "closeDialog"), exact: true }).click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("group", { name: copy("en", "filterTickets") }).getByRole("button", { name: /^Waiting/ }).click();
+    const row = page.locator(`button[data-ticket-id="${id}"]`);
+    await row.getByText(copy("en", "feedWaitingUpdate"), { exact: true }).waitFor();
+    await row.click();
+    const prompt = page.getByRole("complementary", { name: copy("en", "feedWaitingUpdate"), exact: true });
+    await prompt.getByText(copy("en", "threadWaitingUpdateHint"), { exact: true }).waitFor();
+    const writeUpdate = prompt.getByRole("button", { name: copy("en", "threadWriteUpdate"), exact: true });
+    await writeUpdate.and(page.locator(":enabled")).press("Enter");
+    const reply = page.getByLabel(copy("en", "replyLabel"), { exact: true });
+    await reply.and(page.locator(":focus")).waitFor();
+    await reply.fill("The terminal still restarts after the update.");
+    await page.getByRole("button", { name: copy("en", "sendReply"), exact: true }).click();
+    await page.getByText(copy("en", "replySent"), { exact: true }).waitFor();
+    assert.equal((await convex.query(api.tickets.getTicket, { token: staffToken, id }))?.latestReply?.answeredCustomerRequest, true);
+    await page.getByRole("button", { name: copy("en", "detailBack"), exact: true }).click();
+    await row.getByText(copy("en", "customerQueueYouReplied"), { exact: true }).waitFor();
+  } finally { await customer.context.close(); }
+});
+
+test("phone Board keeps direct status moves and returns focus to a Ticket after Undo", async () => {
+  const { page, context, token } = await open("staff");
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const title = `Board move ${crypto.randomUUID()}`;
+    const { ticket } = await convex.mutation(api.tickets.createTextTicket, {
+      token, title, projectKey: "POS", description: "Board move fixture", requestId: crypto.randomUUID(),
+    });
+    const reference = formatTicketNumber(ticket.ticketNumber, ticket.projectKey);
+    await page.goto(`${baseURL}/staff?project=POS&view=board`);
+    const row = page.locator(`button[data-ticket-id="${ticket._id}"]`);
+    await row.press("Enter");
+    const dialog = page.getByRole("dialog");
+    const status = (value: "acknowledged" | "new") => dialog.getByRole("button", {
+      name: `${copy("en", "detailStatus")} · ${copy("en", value)} · ${reference}`, exact: true,
+    });
+    await dialog.getByRole("button", { name: `Acknowledge · ${reference}`, exact: true }).press("Enter");
+    await status("acknowledged").waitFor();
+    await row.waitFor({ state: "detached" });
+    const undo = page.getByRole("button", { name: copy("en", "undo"), exact: true }).last();
+    await undo.click();
+    await status("new").waitFor();
+    await row.waitFor({ state: "attached" });
+    await dialog.getByRole("button", { name: copy("en", "closeDialog"), exact: true }).press("Enter");
+    await page.waitForFunction(id => document.activeElement?.getAttribute("data-ticket-id") === id, ticket._id);
+
+    await page.getByRole("button", { name: `Move ${reference} to In progress`, exact: true }).press("Enter");
+    await row.waitFor({ state: "hidden" });
+    await undo.waitFor();
+    assert.equal((await convex.query(api.tickets.getTicket, { token, id: ticket._id }))?.status, "in_progress");
+    await undo.click();
+    await row.waitFor();
+    assert.equal((await convex.query(api.tickets.getTicket, { token, id: ticket._id }))?.status, "new");
+  } finally { await context.close(); }
+});
+
+test("a successful Project invitation never announces that the link was already used", async () => {
+  const { page, context } = await open("customer");
+  try {
+    const owner = await convex.mutation(api.auth.signInLocalFixture, { email: "owner@local.test" });
+    if (owner.status !== "complete") throw new Error("Owner fixture could not sign in");
+    const token = owner.tokens.accessToken;
+    const key = `UX${crypto.randomUUID().slice(0, 7)}`.toUpperCase();
+    const project = await convex.mutation(api.projects.createProject, { token, key, name: `Kiosk ${key}` });
+    const invitation = await convex.mutation(api.identity.createCustomerInvitation, {
+      token, projectId: project._id, eligibilityConfirmed: true,
+    });
+    redact(invitation.secret);
+    const joinURL = `${baseURL}/customer/join#invite=${encodeURIComponent(invitation.secret)}`;
+    const used = copy("en", "inviteUsed");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(joinURL);
+    const join = page.getByRole("button", { name: copy("en", "joinAction"), exact: true });
+    await join.waitFor();
+    await page.evaluate(message => {
+      const observe = () => {
+        if (document.body.innerText.includes(message)) document.documentElement.dataset.invitationUsed = "true";
+      };
+      new MutationObserver(observe).observe(document.body, { childList: true, characterData: true, subtree: true });
+    }, used);
+    await join.click();
+    await page.waitForURL(url => url.pathname === "/customer" && url.searchParams.get("project") === key);
+    assert.equal(await page.locator("html").getAttribute("data-invitation-used"), null);
+
+    await page.goto(joinURL);
+    await page.getByRole("alert").getByText(used, { exact: true }).waitFor();
   } finally { await context.close(); }
 });
 

@@ -86,7 +86,7 @@ export function TicketDetailPanel(props: PanelProps) {
   </nav>;
   const content = <>
     {navigation}
-    {ticket && <TicketListNotice key={ticketId} inResults={props.inResults} />}
+    {ticket && <TicketListNotice key={ticketId} inResults={props.inResults} archived={ticket.lifecycle === "archived"} />}
     {ticket ? <DetailContent key={ticket._id} {...props} ticket={ticket} viewer={viewer} heading={heading} />
       : <p className="py-6 text-sm text-muted-foreground" role={ticket === undefined ? "status" : "alert"}>{t(ticket === undefined ? "syncing" : "ticketMissing")}</p>}
   </>;
@@ -100,13 +100,13 @@ export function TicketDetailPanel(props: PanelProps) {
   return <Dialog open mobileFullScreen placement={props.focusMode ? "fullscreen" : "side"} onOpenChange={open => { if (!open) close(); }} title={title}>{content}</Dialog>;
 }
 
-function TicketListNotice({ inResults }: { inResults?: boolean }) {
+function TicketListNotice({ inResults, archived }: { inResults?: boolean; archived: boolean }) {
   const { t } = useI18n();
   const [wasListed, setWasListed] = useState(inResults === true);
   useEffect(() => { if (inResults) setWasListed(true); }, [inResults]);
   const leftResults = wasListed && inResults === false;
   return <p role="status" aria-live="polite" className={leftResults ? "rounded-lg bg-muted px-3 py-2 text-sm" : "sr-only"}>
-    {leftResults && t("detailLeftResults")}
+    {leftResults && t(archived ? "detailArchivedOutsideResults" : "detailLeftResults")}
   </p>;
 }
 

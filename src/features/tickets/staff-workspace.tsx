@@ -186,9 +186,13 @@ export function StaffWorkspace({ viewer, onLogout, t3Settings = false, onT3Setti
       const point = returnPoint.current;
       returnPoint.current = null;
       const active = document.activeElement;
-      if (active && active !== document.body && active !== document.documentElement && active !== focusSource.current) return;
       const sameProject = point?.project === project?.key;
       const source = sameProject ? focusSource.current : null;
+      // A status change can replace the opener while the dialog is up. In that
+      // case the dialog may first return focus to a generic Board control.
+      const boardFallback = listView === "board" && sameProject && source && !source.isConnected &&
+        active && results?.contains(active) && !active.closest("[data-ticket-id]");
+      if (!boardFallback && active && active !== results && active !== document.body && active !== document.documentElement && active !== focusSource.current) return;
       const row = (id?: TicketId) => {
         if (!id) return null;
         const triggers = results?.querySelectorAll<HTMLElement>(`[data-ticket-id="${CSS.escape(id)}"]`);
@@ -205,7 +209,7 @@ export function StaffWorkspace({ viewer, onLogout, t3Settings = false, onT3Setti
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [ticket, project?.key]);
+  }, [ticket, project?.key, listView]);
 
   /** Resolves true only once the restore is confirmed, so callers keep the Ticket open otherwise. */
   async function restoreItem(id: TicketId): Promise<boolean> {
