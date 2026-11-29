@@ -10,14 +10,15 @@ import { formatTicketNumber } from "../../shared/ticket-numbers";
 import type { TicketSummary } from "../../shared/ticket-contracts";
 
 /**
- * The named next move plus Move to for every other status. Both share the caller's versioned move and Undo.
- * Phones show only the verb; the destination stays in the accessible name and the row's status line.
+ * Board rows on phones offer each destination directly. Other rows use a
+ * primary move and menu. Both share the caller's versioned move and Undo.
  */
-export function TicketRowAction({ item, busy, onMove, onRestore }: {
+export function TicketRowAction({ item, busy, onMove, onRestore, directMoves }: {
   item: TicketSummary;
   busy?: boolean;
   onMove?: (id: TicketSummary["_id"], status: TicketStatus) => void;
   onRestore?: (id: TicketSummary["_id"]) => void;
+  directMoves?: boolean;
 }) {
   const { t } = useI18n();
   const s = useStaffCopy();
@@ -35,6 +36,22 @@ export function TicketRowAction({ item, busy, onMove, onRestore }: {
   }
   // Resolved has no advance: its status stays as neutral text and Move to offers every other state.
   const advance = item.status === "done" ? null : staffTicketActions[item.status];
+  if (directMoves) return <div role="group" aria-label={s.moveToLabel(reference)} className="w-full space-y-1">
+    <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
+      <span>{s.moveTo}</span>{pending}
+    </div>
+    <div className="grid grid-cols-4 gap-1">
+      {statuses.filter(option => option.value !== item.status).map(option => {
+        const status = t(option.labelKey);
+        return <Button key={option.value} type="button" size="sm" variant={option.value === advance?.status ? "secondary" : "outline"}
+          className="h-auto min-h-11 min-w-0 whitespace-normal px-1 py-1 text-center text-xs leading-tight [overflow-wrap:anywhere]"
+          aria-label={t("movedTo", { ticket: reference, status })} disabled={busy} onClick={() => onMove?.(item._id, option.value)}>
+          {option.value === "waiting" ? t("boardMoveWaiting") : status}
+        </Button>;
+      })}
+    </div>
+  </div>;
+
   const label = advance ? t(advance.label) : "";
   const destination = advance ? t(statusMeta(advance.status).labelKey) : "";
   return <span className="ml-auto inline-flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1">

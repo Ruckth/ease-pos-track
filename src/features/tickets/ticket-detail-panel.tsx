@@ -1,6 +1,5 @@
-import { ArrowLeft, ArrowRight, Maximize2, Minimize2, ChevronDown, ChevronLeft, ChevronRight, Copy, LoaderCircle, LockKeyhole, Paperclip, Pencil, RotateCcw } from "lucide-react";
+import { ArrowLeft, ArrowRight, Maximize2, Minimize2, ChevronDown, ChevronLeft, ChevronRight, LoaderCircle, LockKeyhole, Paperclip, Pencil, RotateCcw } from "lucide-react";
 import { lazy, Suspense, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
-import { toast } from "sonner";
 import type { Id } from "@convex/_generated/dataModel";
 import { AnnotationList, DescriptionWithTags } from "@/components/annotation-notes";
 import type { MediaViewerHandle } from "@/components/media-viewer";
@@ -87,7 +86,7 @@ export function TicketDetailPanel(props: PanelProps) {
   </nav>;
   const content = <>
     {navigation}
-    {ticket && <TicketListNotice key={ticketId} inResults={props.inResults} />}
+    {ticket && <TicketListNotice key={ticketId} inResults={props.inResults} archived={ticket.lifecycle === "archived"} />}
     {ticket ? <DetailContent key={ticket._id} {...props} ticket={ticket} viewer={viewer} heading={heading} />
       : <p className="py-6 text-sm text-muted-foreground" role={ticket === undefined ? "status" : "alert"}>{t(ticket === undefined ? "syncing" : "ticketMissing")}</p>}
   </>;
@@ -101,13 +100,13 @@ export function TicketDetailPanel(props: PanelProps) {
   return <Dialog open mobileFullScreen placement={props.focusMode ? "fullscreen" : "side"} onOpenChange={open => { if (!open) close(); }} title={title}>{content}</Dialog>;
 }
 
-function TicketListNotice({ inResults }: { inResults?: boolean }) {
+function TicketListNotice({ inResults, archived }: { inResults?: boolean; archived: boolean }) {
   const { t } = useI18n();
   const [wasListed, setWasListed] = useState(inResults === true);
   useEffect(() => { if (inResults) setWasListed(true); }, [inResults]);
   const leftResults = wasListed && inResults === false;
   return <p role="status" aria-live="polite" className={leftResults ? "rounded-lg bg-muted px-3 py-2 text-sm" : "sr-only"}>
-    {leftResults && t("detailLeftResults")}
+    {leftResults && t(archived ? "detailArchivedOutsideResults" : "detailLeftResults")}
   </p>;
 }
 
@@ -234,10 +233,7 @@ function DetailContent(props: PanelProps & { ticket: Ticket; heading: string; vi
   return <div className="min-w-0 space-y-3 [overflow-wrap:anywhere] [&_button:not(.absolute)]:min-h-11">
     <header className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        {staff ? <TicketReferenceCopy reference={number} /> : <button type="button" className="-ms-1 inline-flex min-h-11 items-center gap-1.5 rounded-md px-1 font-mono text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`${t("copy")} ${number}`} onClick={async () => {
-          try { await navigator.clipboard.writeText(number); toast.success(t("ticketCopied")); }
-          catch { toast.error(t("ticketCopyFailed")); }
-        }}>{number}<Copy className="size-3.5" /></button>}
+        <TicketReferenceCopy reference={number} />
         {props.role === "staff" && !archived
           ? <StatusMenu status={ticket.status} busy={props.statusBusy} number={number} onSelect={status => props.onMove(ticket._id, status)} />
           : statusBadge}

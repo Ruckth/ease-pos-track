@@ -136,7 +136,7 @@ function CustomerJoin() {
   return <CustomerJoinPage initialUsername={username} invitation={currentInvitation()} signedInAs={auth.status === "signed-in" ? auth.viewer.kind : null}
     onSignOut={signOut}
     onExistingAccount={value => void navigate({ to: APP_PATHS.customerLogin, state: { customerUsername: value } })}
-    onDone={projectKey => void navigate({ to: APP_PATHS.customerHome, search: projectKey ? { project: projectKey } : {} })} />;
+    onDone={projectKey => navigate({ to: APP_PATHS.customerHome, search: { project: projectKey } })} />;
 }
 
 function StaffInvite() {

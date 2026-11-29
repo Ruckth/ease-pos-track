@@ -197,8 +197,15 @@ try { await capture("explorer", "Ticket Explorer harness", async () => {
   await summary("50 shown from the first 50 matches · Refine search");
   await search.fill("POS-0002");
   await button("Board").click();
-  await lane("new").getByRole("button", { name: "Acknowledge · POS-0002 (Acknowledged)", exact: true }).click();
+  const moves = lane("new").getByRole("group", { name: "Move POS-0002 to another status", exact: true });
+  const destinations = await moves.getByRole("button").all();
+  assert.equal(destinations.length, 4);
+  for (const destination of destinations) {
+    const box = await destination.boundingBox();
+    assert.ok(box && box.width >= 44 && box.height >= 44, "every phone status destination is a touch target");
+  }
+  await moves.getByRole("button", { name: "Move POS-0002 to Acknowledged", exact: true }).click();
   await shortcut("acknowledged").click();
-  await lane("acknowledged").getByRole("button", { name: "Start work · POS-0002 (In progress)", exact: true }).waitFor();
+  await lane("acknowledged").getByRole("button", { name: "Move POS-0002 to In progress", exact: true }).waitFor();
   assert.deepEqual(errors,[]); console.log("Explorer browser checks passed: table, board, filters, dates, urgency, pagination, archives, details, Thai and mobile.");
 }); } catch (error) { console.error(error); process.exitCode = 1; } finally { await browser.close(); }

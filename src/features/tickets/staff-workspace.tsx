@@ -1,7 +1,7 @@
 import { useT3Proof, useT3ReleaseAvailable } from "@/features/t3/adapters/connection";
 import { TicketInbox } from "./ticket-inbox";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from "react";
-import { Archive, Loader2, Plus } from "lucide-react";
+import { Archive, ArrowLeft, Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
 import type { Id } from "@convex/_generated/dataModel";
 import type { TicketSummary } from "../../../shared/ticket-contracts";
@@ -186,9 +186,13 @@ export function StaffWorkspace({ viewer, onLogout, t3Settings = false, onT3Setti
       const point = returnPoint.current;
       returnPoint.current = null;
       const active = document.activeElement;
-      if (active && active !== document.body && active !== document.documentElement && active !== focusSource.current) return;
       const sameProject = point?.project === project?.key;
       const source = sameProject ? focusSource.current : null;
+      // A status change can replace the opener while the dialog is up. In that
+      // case the dialog may first return focus to a generic Board control.
+      const boardFallback = listView === "board" && sameProject && source && !source.isConnected &&
+        active && results?.contains(active) && !active.closest("[data-ticket-id]");
+      if (!boardFallback && active && active !== results && active !== document.body && active !== document.documentElement && active !== focusSource.current) return;
       const row = (id?: TicketId) => {
         if (!id) return null;
         const triggers = results?.querySelectorAll<HTMLElement>(`[data-ticket-id="${CSS.escape(id)}"]`);
@@ -205,7 +209,7 @@ export function StaffWorkspace({ viewer, onLogout, t3Settings = false, onT3Setti
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [ticket, project?.key]);
+  }, [ticket, project?.key, listView]);
 
   /** Resolves true only once the restore is confirmed, so callers keep the Ticket open otherwise. */
   async function restoreItem(id: TicketId): Promise<boolean> {
@@ -300,7 +304,14 @@ export function StaffWorkspace({ viewer, onLogout, t3Settings = false, onT3Setti
                 </p>}
               </div>
               <div className="ml-auto flex min-w-0 flex-wrap items-center gap-1 lg:gap-1.5">
-                {/* Phones reach Archive from More › Show; the h1 names the open list. */}
+                {/* Phones reach Archive from More › Show; the h1 names the open list and this returns to it. */}
+                {showArchived && <Button type="button" variant="outline" className="min-h-11 gap-1.5 px-2.5 lg:hidden"
+                  onClick={() => withSearch(() => {
+                    void nav.setFilter(undefined);
+                    requestAnimationFrame(() => document.getElementById("staff-results-heading")?.focus());
+                  })}>
+                  <ArrowLeft aria-hidden />{t("detailBack")}
+                </Button>}
                 <Button type="button" variant="ghost" aria-pressed={showArchived}
                   className={`min-h-11 min-w-11 gap-1.5 px-2.5 max-lg:hidden md:min-h-9 ${showArchived ? "bg-primary/15 text-primary hover:bg-primary/15" : "text-muted-foreground"}`}
                   onClick={() => withSearch(() => { void nav.setFilter(showArchived ? undefined : "archive"); })}>

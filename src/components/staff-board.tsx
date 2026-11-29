@@ -79,6 +79,7 @@ export function StaffBoard({ items, projectId, totals, pages, onSelect, onMoveCa
   const [initialHighest] = useState(() => highestTicketNumber(items));
   const [pending, setPending] = useState<PendingMoves<TicketSummary>>({});
   const columns = useMemo(() => reconcileColumns(projectId, items, constrained ? {} : pending), [projectId, items, pending, constrained]);
+  const phone = useMediaQuery("(max-width: 639px)");
   const standardShortcuts = useMediaQuery("(min-width: 768px)");
   const c = useExplorerCopy();
   const s = useStaffCopy();
@@ -280,6 +281,7 @@ export function StaffBoard({ items, projectId, totals, pages, onSelect, onMoveCa
               busy={busy}
               page={pages?.[status]}
               draggable={enableDrag}
+              directMoves={phone}
             />
           ))}
         </KanbanBoard>
@@ -307,6 +309,7 @@ function BoardColumn({
   onSelect,
   onMoveCard,
   draggable,
+  directMoves,
   total,
   shown,
   loaded,
@@ -323,6 +326,7 @@ function BoardColumn({
   onMoveCard: (item: TicketSummary, status: TicketStatus) => void;
   /** Direct status actions are available even when the drag handle is hidden. */
   draggable: boolean;
+  directMoves: boolean;
   total?: number;
   shown?: number;
   loaded?: number;
@@ -370,6 +374,7 @@ function BoardColumn({
                 item={item}
                 inLane
                 showUnscored
+                directMoves={directMoves}
                 onSelect={onSelect}
                 busy={itemBusy}
                 onMove={(_id, next) => void onMoveCard(item, next)}

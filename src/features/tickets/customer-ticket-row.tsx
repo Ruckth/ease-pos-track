@@ -83,7 +83,7 @@ export function CustomerTicketRow({ item, selected, onSelect }: {
     {excerpt && <span id={excerptId} data-ticket-excerpt className="line-clamp-1 pl-[1.375rem] text-sm leading-snug text-muted-foreground [overflow-wrap:anywhere] sm:pl-0">{excerpt}</span>}
     <span className="mt-0.5 flex w-full flex-wrap items-center gap-x-3 gap-y-1 pl-[1.375rem] text-xs text-muted-foreground sm:pl-0">
       {needsReply ? <span id={replyStateId} className="inline-flex items-center gap-1 rounded-full bg-violet-700 px-2 py-0.5 font-semibold text-white dark:bg-violet-300 dark:text-violet-950">
-        <MessageCircleQuestion className="size-3.5 shrink-0" aria-hidden />{t("feedNeedsReply")}
+        <MessageCircleQuestion className="size-3.5 shrink-0" aria-hidden />{t(reply?.awaitingCustomer ? "feedNeedsReply" : "feedWaitingUpdate")}
       </span> : youReplied ? <span id={replyStateId} className="inline-flex items-center gap-1 font-medium text-foreground">
         <Check className="size-3.5 shrink-0 text-emerald-700 dark:text-emerald-300" aria-hidden />{t("customerQueueYouReplied")}
       </span> : null}

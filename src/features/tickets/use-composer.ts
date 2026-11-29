@@ -79,8 +79,9 @@ export function useTicketDraft(owner: DisposableTicketDraft) {
   return { ...state, owner, mediaEnabled, readTicket: adapter.readTicket, viewerMedia, viewerAnnotations, annotationCounts,
     error: state.error ? localizeError(state.error, t) : "",
     setTitle: owner.setTitle, setDescription: owner.setDescription, setItems: owner.reorder,
+    // The viewer confirms a saved note inline; a locked draft keeps the note text open with an error.
     createPendingAnnotation: async (input: Parameters<typeof owner.addAnnotation>[0]) => {
-      if (await owner.addAnnotation(input)) toast.success(t("pinAdded"));
+      if (!(await owner.addAnnotation(input))) throw new Error("DRAFT_LOCKED");
     },
     updatePendingAnnotation: owner.updateAnnotation, deletePendingAnnotation: owner.deleteAnnotation,
     submit: () => owner.submit({ ...adapter, token: accessToken ?? "", mediaEnabled: mediaEnabled === true, onCleanupError: error => toast.error(localizeError(error, t)) }),

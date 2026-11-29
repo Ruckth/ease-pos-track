@@ -71,6 +71,7 @@ function ConversationThread({ ticket, role, children, onOpenMedia, onOpenEvidenc
   const needsReply = role === "customer" && ticket.status === "waiting"
     && (ticket.latestReply?.awaitingCustomer === true || !ticket.latestReply?.answeredCustomerRequest);
   const hasQuestion = needsReply && ticket.latestReply?.awaitingCustomer === true;
+  const promptTitle = t(hasQuestion ? "feedNeedsReply" : "feedWaitingUpdate");
   const question = useOpenReplyRequest(ticket._id, hasQuestion);
   const currentAnswer = needsReply && (question || !hasQuestion)
     ? { version: ticket.version, request: question?._id ?? null }
@@ -104,16 +105,17 @@ function ConversationThread({ ticket, role, children, onOpenMedia, onOpenEvidenc
         <Paperclip aria-hidden />{t("detailMedia", { count: openingMedia.length })}
       </Button>}
     </article>}
-    {needsReply && <aside aria-label={t("feedNeedsReply")} className="flex min-w-0 flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3 sm:p-4">
+    {needsReply && <aside aria-label={promptTitle} className="flex min-w-0 flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3 sm:p-4">
       <div className="min-w-0 flex-1 basis-52 space-y-1">
-        <p className="text-sm font-semibold">{t("feedNeedsReply")}</p>
+        <p className="text-sm font-semibold">{promptTitle}</p>
+        {!hasQuestion && <p className="text-sm text-foreground">{t("threadWaitingUpdateHint")}</p>}
         {question?.body && <p className="line-clamp-3 whitespace-pre-wrap text-sm text-foreground">{question.body}</p>}
       </div>
       <Button type="button" className="min-h-11" disabled={loading || !canQuote || !currentAnswer} onClick={() => {
         replyDraft.update({ answer: currentAnswer });
         if (question) focusReply(question);
         else textarea.current?.focus();
-      }}>{t(hasQuestion ? "threadAnswerQuestion" : "threadReply")}</Button>
+      }}>{t(hasQuestion ? "threadAnswerQuestion" : "threadWriteUpdate")}</Button>
     </aside>}
     {role === "customer" && ticket.status === "waiting" && ticket.latestReply?.answeredCustomerRequest && !needsReply &&
       <p className="text-sm font-medium text-muted-foreground">{t("customerQueueYouReplied")}</p>}
