@@ -164,3 +164,9 @@ with `pnpm exec playwright install chromium` if it is not already available.
 scans, the visual pilot, seeded draft exploration (`pnpm test:explore`) and the
 advisory browser CI rollout are in [docs/browser-verification.md](docs/browser-verification.md). Do not run another local Convex wrapper
 while the browser check owns its local backend.
+
+## User-flow audit
+
+After changing a customer or staff workspace, re-record the 8 core flows with
+`pnpm ux:audit` (app running on this worktree) and score them with the rubric in
+[docs/ux/flow-audit.md](docs/ux/flow-audit.md). Keep every flow at 8/10 or higher.

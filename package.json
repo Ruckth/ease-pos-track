@@ -37,7 +37,8 @@
     "check:arch": "pnpm test:one tests/architecture.test.ts tests/function_policies.test.ts",
     "lint": "eslint \"src/**/*.{ts,tsx}\" --max-warnings=0",
     "test:mutation": "node scripts/test-ticket-mutations.mjs",
-    "test:retention-model": "sh verification/tla/run.sh"
+    "test:retention-model": "sh verification/tla/run.sh",
+    "ux:audit": "tsx scripts/ux-audit/record.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
