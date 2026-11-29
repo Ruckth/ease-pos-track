@@ -14,7 +14,7 @@ export const verify = internalGatewayQuery({
 function respond(status: number, body: object) {
   return Response.json(body, { status, headers: {
     "Cache-Control": "no-store",
-    ...(status === 401 ? { "WWW-Authenticate": 'Bearer realm="Track Ease T3 Doctor"' } : {}),
+    ...(status === 401 ? { "WWW-Authenticate": 'Bearer realm="Track Trace T3 Doctor"' } : {}),
   } });
 }
 

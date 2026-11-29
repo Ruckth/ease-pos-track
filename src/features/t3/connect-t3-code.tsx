@@ -91,7 +91,7 @@ export function ConnectT3Code({ requestProof }: { requestProof: RequestT3Proof }
     setProblem("");
     try {
       await navigator.clipboard.writeText([
-        `Connect this T3 project to Track Ease Project ${project.key} on ${release.deployment}.`,
+        `Connect this T3 project to Track Trace Project ${project.key} on ${release.deployment}.`,
         `Use release ${release.id}, setup ${combination.id}, for ${t3ProviderNames[combination.provider]}, T3 ${combination.t3}, macOS ${combination.macOS} ${combination.architecture}.`,
         `Verify the publisher and bootstrap SHA-256 against the independently trusted release record at ${release.publicationUrl}. The expected bootstrap SHA-256 is ${combination.bootstrapSha256}.`,
         `Use the approved kit at ${combination.downloadUrl}. Show the execution host, skill destination and files before installing.`,

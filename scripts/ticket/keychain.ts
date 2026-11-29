@@ -45,6 +45,7 @@ const spawnProcess: ProcessRunner = (command, args, stdin, lockFd) => new Promis
   child.stdin!.end(stdin);
 });
 
+// Pre-rename identifiers: existing Keychain items, configs and locks live under them.
 const KEYCHAIN_SERVICE = "com.track-ease-pos.ticket-cli";
 /** Every configuration profile of this OS user shares the same Keychain item. */
 export function keychainLockPath() {

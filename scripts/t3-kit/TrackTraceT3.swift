@@ -1,7 +1,7 @@
 import Foundation
 
 @main
-struct TrackEaseT3 {
+struct TrackTraceT3 {
     static func main() async {
         do {
             try await execute(Array(CommandLine.arguments.dropFirst()))
@@ -46,7 +46,7 @@ struct TrackEaseT3 {
         if args == ["uninstall", project, "--confirm"] {
             // Disclose the remote step even if local Keychain or file cleanup fails.
             try printJSON([
-                "remote": "Remote revocation is still required unless already confirmed in Track Ease Settings.",
+                "remote": "Remote revocation is still required unless already confirmed in Track Trace Settings.",
                 "settingsUrl": kit.manifest.settingsUrl,
             ])
             try MacKeychain().delete(item(hostFingerprint()))

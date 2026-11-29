@@ -57,4 +57,4 @@ The identity implementer demonstrates one Owner and two customers in the same Pr
 
 The release owner records the local handler and browser results, including a failed reset that leaves the old password, code, customer ID and Tickets intact. The recorded starting condition is zero users. Introduce the new browser flow before inviting anyone. Retire legacy email/password signup and the shared staff login, preserve any non-user data, and keep external messaging disabled until its own release checks pass. [Staff and shared session design](01-staff-accounts.md).
 
-Updated 19 November 2026. Track Ease application baseline f745763. [HTML plan](../../architecture/t3code-phase1/02-customer-accounts.html).
+Updated 19 November 2026. Track Trace application baseline f745763. [HTML plan](../../architecture/t3code-phase1/02-customer-accounts.html).

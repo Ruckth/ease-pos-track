@@ -13,7 +13,7 @@ Issue a 256-bit random personal bearer after the shared action-bound proof. Disp
 Supply actual approved release and Project identifiers in the released settings screen. The following text illustrates what the person copies.
 
 ```text
-Connect this T3 project to Track Ease using the signed kit I selected. Verify its publisher and version. Show me the execution host, skill destination and files before installing. Request my personal key through secure entry on that host. Run the read-only connection check and show the deployment, account, allowed Projects, expiry and installed versions. Stop if any check fails.
+Connect this T3 project to Track Trace using the signed kit I selected. Verify its publisher and version. Show me the execution host, skill destination and files before installing. Request my personal key through secure entry on that host. Run the read-only connection check and show the deployment, account, allowed Projects, expiry and installed versions. Stop if any check fails.
 ```
 
 ## The only operation for the first distributed key

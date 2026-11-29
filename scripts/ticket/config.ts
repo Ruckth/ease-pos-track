@@ -24,6 +24,7 @@ export interface ConfigStore {
 
 function defaultConfigPath() {
   const base = process.env.XDG_CONFIG_HOME || join(homedir(), ".config");
+  // Pre-rename directory: existing logins and configs live here.
   return join(base, "track-ease-pos", "ticket.json");
 }
 

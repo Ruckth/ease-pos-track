@@ -12,7 +12,7 @@ enum KitError: String, Error {
     case credential = "No valid personal key is saved for this Project."
     case keychain = "macOS Keychain is locked, unavailable, or denied access."
     case network = "The doctor request failed. Check the connection and approved deployment."
-    case rejected = "The deployment rejected the key. Check Track Ease Settings."
+    case rejected = "The deployment rejected the key. Check Track Trace Settings."
     case scope = "The returned connection does not match the approved release and selected Project."
 }
 
@@ -42,9 +42,9 @@ struct Manifest: Codable {
 }
 
 struct VerifiedKit {
-    static let executableName = "track-ease-t3"
+    static let executableName = "track-trace-t3"
     static let skillName = "SKILL.md"
-    static let skillFolder = "track-ease-t3"
+    static let skillFolder = "track-trace-t3"
     let manifest: Manifest
     let skill: Data
 
@@ -125,7 +125,7 @@ struct SkillFiles {
     func install() throws {
         try inSkills(create: true) { skills in
             let folder = VerifiedKit.skillFolder
-            let staging = ".track-ease-install-" + UUID().uuidString
+            let staging = ".track-trace-install-" + UUID().uuidString
             guard mkdirat(skills, staging, 0o755) == 0 else { throw KitError.files }
             var installed = false
             defer {

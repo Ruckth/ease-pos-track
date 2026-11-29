@@ -43,16 +43,16 @@ test("router keeps the ready app through a failed candidate and falls back when 
     const port = await listen(preview);
     const url = origin(port);
     const fetchRoot = headers => fetch(url, { headers });
-    const served = async name => assert.equal((await fetchRoot()).headers.get("x-track-ease-preview"), name);
+    const served = async name => assert.equal((await fetchRoot()).headers.get("x-track-trace-preview"), name);
     const pauseHealthCache = () => new Promise(done => setTimeout(done, 760));
 
     await served("prototype");
-    assert.match(await (await fetchRoot()).text(), /Track Ease workflow preview/);
+    assert.match(await (await fetchRoot()).text(), /Track Trace workflow preview/);
 
     await state({ ...blankState, active: a, candidate: b });
     await served("a");
     const candidate = await fetchRoot({ "x-preview-probe": b.probe });
-    assert.equal(candidate.headers.get("x-track-ease-preview"), "b");
+    assert.equal(candidate.headers.get("x-track-trace-preview"), "b");
     const policy = candidate.headers.get("content-security-policy");
     assert.ok(policy.includes(`ws://127.0.0.1:${b.cloud}`));
     assert.ok(!policy.includes(`ws://127.0.0.1:${a.cloud}`));

@@ -1,5 +1,6 @@
 export const T3_DOCTOR_PATH = "/integrations/t3/doctor";
 export const T3_DOCTOR_SCOPE = "doctor:read";
+// Pre-rename protocol tag (also track-ease/t3/epoch and host): changing it voids issued keys.
 export const T3_DOCTOR_AUDIENCE = "track-ease/t3/doctor/v1";
 export const T3_MAX_KEY_DAYS = 90;
 export const T3_KEY_LIMIT = 3;

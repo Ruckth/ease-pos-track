@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Staff accounts and Google sign-in · Track Ease</title>
+  <title>Staff accounts and Google sign-in · Track Trace</title>
   <style>
     :root { color-scheme: light dark; --fg:var(--foreground,CanvasText); --mut:var(--muted-foreground,GrayText); --line:var(--border,color-mix(in srgb,CanvasText 16%,transparent)); --panel:var(--card,color-mix(in srgb,CanvasText 4%,Canvas)); --accent:var(--chart-2,#24bba6); --link:var(--primary,#447dee); --warm:var(--chart-4,#bf8928); --r:var(--radius,10px); --sans:var(--font-sans,system-ui,sans-serif); --mono:var(--font-mono,ui-monospace,monospace); }
     * { box-sizing:border-box; }
@@ -56,7 +56,7 @@
 </head>
 <body>
 <main><nav aria-label="Plan collection"><a href="index.html">All five plans</a><a href="../../research/t3code-phase1/01-staff-accounts.md">Research notes</a></nav><section><h1>Staff accounts and Google sign-in</h1>
-<p>Use Convex Auth v2 for all browser sessions. Staff choose Continue with Google. Track Ease admits an invited person to the team and grants Owner or Staff access. The Product Owner (accountable role) confirmed that there are no current users. Account migration can be omitted. First check for CLI callers, Tickets, media reservations and pending callbacks before retiring the shared password.</p>
+<p>Use Convex Auth v2 for all browser sessions. Staff choose Continue with Google. Track Trace admits an invited person to the team and grants Owner or Staff access. The Product Owner (accountable role) confirmed that there are no current users. Account migration can be omitted. First check for CLI callers, Tickets, media reservations and pending callbacks before retiring the shared password.</p>
 </section><section aria-label="Adopted launch scope"><h2>Adopted launch scope</h2><p>Use Convex Auth v2. The first Owner signs in with Google as a pending identity before the operator binds the independently verified subject. Staff have global Project access in this single-team pilot. Configure the separate identity sender before invitations. Require fresh, single-use proof for sensitive operations.</p><p><a href="launch-contracts.html#decisions">Decision register</a> · <a href="launch-contracts.html#identity">Recent proof for sensitive actions</a> · <a href="launch-contracts.html#endpoints">Authentication endpoints and repository policies</a> · <a href="launch-contracts.html#cutover">One cutover decision for both inventory outcomes</a></p></section>
 <section><h2>What a staff member does</h2>
 <p>The operator provisions one Owner against an independently verified Google subject. The Owner invites a colleague by email, selects their role and explains that staff can see all Projects in this first release. The colleague opens the invitation, signs in with Google, confirms the invited mailbox and sees the team workspace. Existing invitations can be revoked or reissued. On a shared device, signing out clears protected subscriptions, cached Ticket data and the active account label. Cover invitation expiry, wrong Google account, switching accounts and provider outages in both English and Thai.</p>
