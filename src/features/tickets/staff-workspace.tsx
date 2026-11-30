@@ -59,6 +59,9 @@ export function StaffWorkspace({ viewer, onLogout, t3Settings = false, onT3Setti
   onT3Settings?: (open: boolean) => void;
   lineSettings?: { bot?: string };
   onLineSettings?: (open: boolean, bot?: string) => void;
+  /** The mounted shop route (APP_PATHS.staffShop). */
+  shop?: boolean;
+  onShop?: (open: boolean) => void;
 }) {
   const owner = viewer.role === "owner";
   const { t, language } = useI18n();

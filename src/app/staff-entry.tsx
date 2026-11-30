@@ -13,6 +13,7 @@ export function StaffEntry() {
   const navigate = route.useNavigate();
   const t3Settings = useMatch({ from: "/staff/settings/t3", shouldThrow: false }) !== undefined;
   const lineSettings = useMatch({ from: "/staff/settings/line", shouldThrow: false });
+  const shop = useMatch({ from: "/staff/shop", shouldThrow: false }) !== undefined;
   const leave = useLeave();
   const onExpired = useSessionExpiry(loginPathForRole("staff"));
   if (viewer?.kind !== "staff") return null;
@@ -26,7 +27,8 @@ export function StaffEntry() {
             if (open) void navigate({ to: APP_PATHS.staffLineSettings, search: previous => ({ ...previous, bot }), state: true, resetScroll: false });
             else void navigate({ to: APP_PATHS.staffHome, search: true, state: true, resetScroll: false });
           }}
-          onT3Settings={open => void navigate({ to: open ? APP_PATHS.staffT3Settings : APP_PATHS.staffHome, search: true, state: true, resetScroll: false })} />
+          onT3Settings={open => void navigate({ to: open ? APP_PATHS.staffT3Settings : APP_PATHS.staffHome, search: true, state: true, resetScroll: false })}
+          shop={shop} onShop={open => void navigate({ to: open ? APP_PATHS.staffShop : APP_PATHS.staffHome, search: true, state: true, resetScroll: false })} />
       </TicketReplyDraftProvider>
     </SessionBoundary>
   );

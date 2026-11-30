@@ -48,6 +48,13 @@ test("T3 settings is a child of the one staff workspace and keeps its query", as
   assert.equal((await land("/staff/settings/t3", customer)).href, "/customer");
 });
 
+test("the shop is a child of the one staff workspace and keeps its query", async () => {
+  assert.deepEqual(await land("/staff/shop?project=POS", staff),
+    { href: "/staff/shop?project=POS", matches: ["__root__", "/staff", "/staff/shop"] });
+  assert.equal((await land("/staff/shop", out)).href, "/staff/login?redirect=%2Fstaff%2Fshop");
+  assert.equal((await land("/staff/shop", customer)).href, "/customer");
+});
+
 test("a pending Google identity stays on its URL behind the Gate", async () => {
   assert.deepEqual(await land("/staff", pending), { href: "/staff", matches: ["__root__", "/staff", "/staff/"] });
   assert.equal((await land("/customer", pending)).href, "/customer");

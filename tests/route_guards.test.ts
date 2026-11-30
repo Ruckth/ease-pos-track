@@ -13,6 +13,7 @@ test("renderable locations need no redirect", () => {
   assert.equal(guardRedirect("/staff/invite", "", "signed-out"), null);
   assert.equal(guardRedirect("/staff", "?project=POS&ticket=abc", "staff"), null);
   assert.equal(guardRedirect("/staff/settings/t3", "?project=POS", "staff"), null);
+  assert.equal(guardRedirect("/staff/shop", "?project=POS", "staff"), null);
   assert.equal(guardRedirect("/customer/", "", "customer"), null);
   assert.equal(guardRedirect("/customer/join", "", "staff"), null);
 });
@@ -26,6 +27,7 @@ test("a pending Google identity is never redirected; the Gate renders its page",
 test("signed-out deep links keep their path and query for after sign-in", () => {
   assert.equal(guardRedirect("/staff", "?project=POS&ticket=abc", "signed-out"), loginWith("/staff/login", "/staff?project=POS&ticket=abc"));
   assert.equal(guardRedirect("/staff/settings/t3", "", "signed-out"), loginWith("/staff/login", "/staff/settings/t3"));
+  assert.equal(guardRedirect("/staff/shop", "", "signed-out"), loginWith("/staff/login", "/staff/shop"));
   assert.equal(guardRedirect("/customer", "filter=done", "signed-out"), loginWith("/customer/login", "/customer?filter=done"));
   assert.equal(guardRedirect("/staff", "", "signed-out"), loginWith("/staff/login", "/staff"));
 });
@@ -45,6 +47,8 @@ test("root, retired and unknown paths keep main's redirects", () => {
 test("sign-in returns to an allowlisted same-role target", () => {
   assert.equal(guardRedirect("/staff/login", withRedirect("/staff?project=POS&ticket=abc"), "staff"), "/staff?project=POS&ticket=abc");
   assert.equal(guardRedirect("/staff/login", withRedirect("/staff/settings/t3?project=POS"), "staff"), "/staff/settings/t3?project=POS");
+  assert.equal(guardRedirect("/staff/login", withRedirect("/staff/shop?project=POS"), "staff"), "/staff/shop?project=POS");
+  assert.equal(guardRedirect("/customer/login", withRedirect("/staff/shop"), "customer"), "/customer");
   assert.equal(guardRedirect("/customer/login", withRedirect("/customer?filter=done"), "customer"), "/customer?filter=done");
   assert.equal(guardRedirect("/staff/login", "", "staff"), "/staff");
 });

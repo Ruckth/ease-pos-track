@@ -175,6 +175,8 @@ const staffLineSettingsRoute = createRoute({
     bot: typeof search.bot === "string" && /^[a-z0-9]{1,64}$/.test(search.bot) ? search.bot : undefined,
   }),
 });
+// The staff shop renders as a full-screen dialog over the mounted workspace.
+const staffShopRoute = createRoute({ getParentRoute: () => staffRoute, path: "shop" });
 const customerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: APP_PATHS.customerHome,
@@ -191,7 +193,7 @@ const routeTree = rootRoute.addChildren([
   customerLoginRoute,
   customerRecoverRoute,
   customerJoinRoute,
-  staffRoute.addChildren([staffHomeRoute, staffT3SettingsRoute, staffLineSettingsRoute]),
+  staffRoute.addChildren([staffHomeRoute, staffT3SettingsRoute, staffLineSettingsRoute, staffShopRoute]),
   customerRoute,
 ]);
 
@@ -229,6 +231,7 @@ export function AppRouter() {
     if (pathname === APP_PATHS.staffHome) document.title = t("internalBoard");
     if (pathname === APP_PATHS.staffT3Settings) document.title = "T3 Code";
     if (pathname === APP_PATHS.staffLineSettings) document.title = "LINE";
+    if (pathname === APP_PATHS.staffShop) document.title = t("yourShop");
   }, [pathname, viewer, t]);
 
   // Portalled dialogs, drag previews and native form controls share the workspace palette.

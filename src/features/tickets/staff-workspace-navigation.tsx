@@ -38,6 +38,8 @@ export function StaffViewSwitcher({ view, archived, onSelect }: { view: ListView
 }
 
 type StaffNavigationProps = {
+  /** The shop level chip, placed before the inbox. */
+  shop?: ReactNode;
   inbox: ReactNode;
   /** The Project search field: inline from 1024px, behind a Search button on phones. */
   search?: ReactNode;
@@ -67,7 +69,7 @@ type StaffNavigationProps = {
  * Below 1024px it is a flat 44px row; Project tools join the Project menu, and an open search takes over the
  * same row until it is closed. Closing keeps the query, and the Search button then names it.
  */
-export function StaffWorkspaceNavigation({ inbox, search, searchQuery = "", searchRestore, newTicket, projects, current, archived, hideOnPhone, legacyToolsEnabled, lineEnabled, t3Available, onArchive, onSelectProject, onTool, onLogout, owner, signedInAs }: StaffNavigationProps) {
+export function StaffWorkspaceNavigation({ shop, inbox, search, searchQuery = "", searchRestore, newTicket, projects, current, archived, hideOnPhone, legacyToolsEnabled, lineEnabled, t3Available, onArchive, onSelectProject, onTool, onLogout, owner, signedInAs }: StaffNavigationProps) {
   const { t } = useI18n();
   const s = useStaffCopy();
   const { copy: routingCopy } = useRoutingCopy();
@@ -151,6 +153,7 @@ export function StaffWorkspaceNavigation({ inbox, search, searchQuery = "", sear
           <Search aria-hidden className="!size-5" />
           {searchActive && <span aria-hidden className="absolute right-2 top-2 size-2 rounded-full bg-primary ring-2 ring-background" />}
         </Button>}
+        {shop}
         {inbox}
         {newTicket}
         <DropdownMenu {...menu.root}>
