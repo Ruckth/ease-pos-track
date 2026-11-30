@@ -10,7 +10,7 @@ import { ItemCard } from "./item-card";
 import { useShopCopy, type ShopCopy } from "./shop-copy";
 import { storeTier } from "./shop-view";
 import { FailureNote, useConfirmRequest } from "./store-request";
-import { itemHome, staleStore, storeSections, tokenCards, type StaleCode, type StoreActions, type StoreFailure, type StoreTab } from "./store-view";
+import { itemHome, storeSections, tokenCards, type StaleCode, type StoreActions, type StoreFailure, type StoreTab } from "./store-view";
 import { TokenTab } from "./token-tab";
 
 const TABS = ["sale", "tokens"] as const satisfies readonly StoreTab[];
@@ -30,28 +30,28 @@ function bought(copy: ShopCopy, item: CatalogueItem, progress: ShopProgress) {
 }
 
 /** Lamp Post Supply: For sale and Arcade tokens. A side panel on wide screens, full screen at 390 px. */
-export function StoreDialog({ tab, onTabChange, onClose, progress, actions, onShow }: {
+export function StoreDialog({ staffId, tab, onTabChange, onClose, progress, actions, stale, onFailure, onShow }: {
+  staffId: string;
   tab: StoreTab | null;
   onTabChange: (tab: StoreTab) => void;
   onClose: () => void;
   progress: ShopProgress;
   actions: StoreActions;
+  stale: StaleCode | null;
+  onFailure: (failure: StoreFailure) => void;
   /** Closes the store and opens the room, or the character, where the thing lives. */
   onShow: (item: CatalogueItem) => void;
 }) {
   const { copy } = useShopCopy();
   const [confirm, setConfirm] = useState<{ item: CatalogueItem; open: boolean } | null>(null);
-  // The server said the catalogue or the rate changed; progress may not show it yet.
-  const [told, setTold] = useState<StaleCode | null>(null);
-  const stale = staleStore(progress, told);
-  const noteFailure = ({ code }: StoreFailure) => { if (code === "CATALOGUE_CHANGED" || code === "RATE_CHANGED") setTold(code); };
-  const request = useConfirmRequest(noteFailure);
+  const request = useConfirmRequest(staffId, onFailure);
   const startBuy = (item: CatalogueItem) => { request.clear(); setConfirm({ item, open: true }); };
   const buy = async () => {
     if (!confirm) return;
     const { item } = confirm;
     const done = bought(copy, item, progress);
-    const receipt = await request.run(`item:${item.itemId}`, requestId => actions.purchase({ itemId: item.itemId, requestId, expectedCatalogueVersion: CATALOGUE_VERSION }));
+    const receipt = await request.run(`item:${item.itemId}`, CATALOGUE_VERSION, ({ requestId, version }) =>
+      actions.purchase({ itemId: item.itemId, requestId, expectedCatalogueVersion: version }));
     if (!receipt) return;
     setConfirm({ item, open: false });
     toast.success(done, { action: { label: copy.showMe, onClick: () => onShow(item) } });
@@ -74,9 +74,9 @@ export function StoreDialog({ tab, onTabChange, onClose, progress, actions, onSh
           </Button>)}
         </div>
         {/* A newer catalogue or rate locks buying and swapping on both tabs until a reload. */}
-        {stale && <FailureNote failure={{ code: stale, reload: true, keepRequest: true }} />}
+        {stale && <FailureNote failure={{ code: stale, reload: true, keepRequest: false }} />}
         {tab === "tokens"
-          ? <TokenTab bolts={progress.bolts} cards={tokenCards(progress)} locked={stale !== null} exchange={actions.exchangeTokens} onBuy={startBuy} onShow={onShow} onFailure={noteFailure} />
+          ? <TokenTab staffId={staffId} bolts={progress.bolts} cards={tokenCards(progress)} locked={stale !== null} exchange={actions.exchangeTokens} onBuy={startBuy} onShow={onShow} onFailure={onFailure} />
           : storeSections(progress).map(section => <section key={section.tier} aria-labelledby={`shop-tier-${section.tier}`} className="flex flex-col gap-2">
             <h3 id={`shop-tier-${section.tier}`} className="text-sm font-semibold">{copy.tierSection(section.tier, section.level)}</h3>
             <ul className="grid gap-3 sm:grid-cols-2">

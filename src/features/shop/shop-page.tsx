@@ -13,7 +13,7 @@ import { areaStatus, useShopCopy } from "./shop-copy";
 import { ShopScene } from "./shop-scene";
 import { acknowledgeBanner, areaStates, currentBanner, levelPercent, NEW_RUN, roomDetail, storeTier, type MapArea } from "./shop-view";
 import { StoreDialog } from "./store-dialog";
-import { itemHome, storeTabFor, type StoreActions, type StoreTab } from "./store-view";
+import { itemHome, storeTabFor, type StaleCode, type StoreActions, type StoreFailure, type StoreTab } from "./store-view";
 
 export type ShopPageProps = {
   progress: ShopProgress;
@@ -24,7 +24,14 @@ export type ShopPageProps = {
   /** Closes the shop. */
   onGoToTickets: () => void;
   /** Lamp Post Supply: buying, Out / Put away and token swaps. Without it the shop has no store. */
-  store?: StoreActions;
+  store?: {
+    staffId: string;
+    actions: StoreActions;
+    stale: StaleCode | null;
+    onFailure: (failure: StoreFailure) => void;
+    pendingOut: ReadonlyMap<string, boolean>;
+    setItemOut: (args: Parameters<StoreActions["setOut"]>[0]) => Promise<void>;
+  };
 };
 
 /** The shutter shows down for a moment before a level-up rolls it up. */
@@ -147,13 +154,14 @@ export function ShopPage({ progress, onSetCharacter, onMarkSeen, onCreateTicket,
     </section>
 
     {room && detail && <RoomDetailSheet open={room.open} onOpenChange={open => setRoom({ ...room, open })} detail={detail} tier={tier}
-      itemAction={store && (row => <ItemSwitch row={row} progress={progress} roomOpen={detail.open} onSetOut={store.setOut} />)}>
+      itemAction={store && (row => <ItemSwitch row={row} progress={progress} roomOpen={detail.open} pending={store.pendingOut.get(row.item.itemId)} onSetOut={store.setItemOut} />)}>
       {hasStore && detail.items.some(row => !row.owned) && <Button type="button" size="touch" variant="outline" className="self-start"
         onClick={() => { setRoom({ ...room, open: false }); setStoreTab("sale"); }}>{copy.viewInStore}</Button>}
     </RoomDetailSheet>}
     <CharacterPicker key={pickerKey} open={picker} onOpenChange={setPicker} current={progress.characterId} onSave={onSetCharacter}>
-      {store && <Wardrobe progress={progress} onSetOut={store.setOut} />}
+      {store && <Wardrobe progress={progress} pending={store.pendingOut} onSetOut={store.setItemOut} />}
     </CharacterPicker>
-    {store && <StoreDialog tab={storeTab} onTabChange={setStoreTab} onClose={() => setStoreTab(null)} progress={progress} actions={store} onShow={showItem} />}
+    {store && <StoreDialog staffId={store.staffId} tab={storeTab} onTabChange={setStoreTab} onClose={() => setStoreTab(null)} progress={progress}
+      actions={store.actions} stale={store.stale} onFailure={store.onFailure} onShow={showItem} />}
   </div>;
 }

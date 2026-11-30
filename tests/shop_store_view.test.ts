@@ -3,7 +3,7 @@ import test from "node:test";
 import { CATALOGUE, CATALOGUE_VERSION, levelForExp, LEVELS, nextLevelAt, RATE_VERSION, unlockedAreas } from "../shared/shop-rules";
 import type { ShopProgress } from "../shared/shop-contracts";
 import {
-  cardState, failureText, newRequestId, outArt, requestBook, sendConfirmed, staleStore, storeFailure, storeSections, storeTabFor,
+  cardState, failureText, newRequestId, outArt, requestBook, staleStore, storeFailure, storeSections, storeTabFor,
   switchText, tokenCards, wardrobe,
 } from "../src/features/shop/store-view";
 import { CABINET_ACCENTS } from "../src/features/shop/scene";
@@ -114,65 +114,95 @@ const lost = () => Promise.reject(new TypeError("Failed to fetch"));
 const refused = (code: string) => () => Promise.reject({ data: { code } });
 const ok = () => Promise.resolve("receipt");
 
-test("a swap whose answer was lost is retried with its request ID after the tab, the store and the page go away", async () => {
+const staffIntent = (intent: string, staffId = "staff-a") => ({ staffId, intent });
+
+test("a lost swap replays its original ID and rate version across reloads and account switches", async () => {
   const storage = tabStorage();
   let n = 0;
-  const newId = () => `id-${++n}`;
-  const sent: string[] = [];
-  const swap = (answer: () => Promise<unknown>) => (requestId: string) => { sent.push(requestId); return answer(); };
+  const createBook = () => requestBook(() => storage, () => `id-${++n}`);
+  const original = staffIntent("tokens:5");
+  const page = createBook();
+  const charges = new Map<string, number>();
+  const receipts = new Set<string>();
+  const swap = (staffId: string, loseReply: boolean) => async ({ requestId, version }: { requestId: string; version: number }) => {
+    const receipt = JSON.stringify([staffId, requestId, version]);
+    if (!receipts.has(receipt)) {
+      receipts.add(receipt);
+      charges.set(staffId, (charges.get(staffId) ?? 0) + 1);
+    }
+    if (loseReply) return lost();
+    return ok();
+  };
 
-  // The page's book: the token tab's hook only borrows it, so unmounting the tab loses nothing.
-  const page = requestBook(() => storage, newId);
-  assert.deepEqual(await sendConfirmed(page, "tokens:5", swap(lost)), { ok: false, failure: { code: null, reload: false, keepRequest: true } });
-  // The tab is reopened, or the store and the shop are closed and opened again: same book, same ID.
-  assert.equal((await sendConfirmed(page, "tokens:5", swap(lost))).ok, false);
-  // A reload makes a new book; the ID is still in this tab's sessionStorage.
-  const reloaded = requestBook(() => storage, newId);
-  assert.deepEqual(await sendConfirmed(reloaded, "tokens:5", swap(ok)), { ok: true, value: "receipt" });
-  assert.deepEqual(sent, ["id-1", "id-1", "id-1"]);
-  // Settled, so the next swap of 5 is a new swap with a new ID.
+  assert.equal((await page.send(original, 1, swap("staff-a", true))).ok, false);
+  assert.equal((await page.send(original, 1, swap("staff-a", true))).ok, false);
+  assert.equal((await page.send(staffIntent("tokens:5", "staff-b"), 1, swap("staff-b", false))).ok, true);
+  const reloaded = createBook();
+  assert.equal(reloaded.has(original), true);
+  assert.deepEqual(await reloaded.send(original, 2, swap("staff-a", false)), { ok: true, value: "receipt" });
+  assert.deepEqual(Object.fromEntries(charges), { "staff-a": 1, "staff-b": 1 });
   assert.equal(storage.items.size, 0);
-  await sendConfirmed(reloaded, "tokens:5", swap(ok));
-  assert.equal(sent.at(-1), "id-2");
+  assert.equal(reloaded.has(original), false);
+
+  await reloaded.send(original, 2, swap("staff-a", false));
+  assert.equal(charges.get("staff-a"), 2, "a newly confirmed swap gets a new ID after settlement");
 });
 
-test("a request ID goes only after success or a definitive refusal, and each intent has its own", async () => {
+test("unknown outcomes and different intents keep independent IDs until a definitive answer", async () => {
   let n = 0;
-  const book = requestBook(() => tabStorage(), () => `id-${++n}`);
+  const storage = tabStorage();
+  const book = requestBook(() => storage, () => `id-${++n}`);
+  const cat = staffIntent("item:shop-cat");
+  const fern = staffIntent("item:potted-fern");
   const sent: string[] = [];
-  const buy = (answer: () => Promise<unknown>) => (requestId: string) => { sent.push(requestId); return answer(); };
-  for (const code of ["CATALOGUE_CHANGED", "NOT_ENOUGH_BOLTS", "INTERNAL_ERROR"]) await sendConfirmed(book, "item:shop-cat", buy(refused(code)));
-  assert.deepEqual(sent, ["id-1", "id-1", "id-1"]);
-  // Another thing waits with its own ID while the cat's is still pending.
-  await sendConfirmed(book, "item:potted-fern", buy(lost));
-  await sendConfirmed(book, "item:shop-cat", buy(lost));
-  assert.deepEqual(sent.slice(-2), ["id-2", "id-1"]);
-  // A refused ID, or an amount that can never pass, is replaced on the next try.
-  await sendConfirmed(book, "item:shop-cat", buy(refused("REQUEST_ID_CONFLICT")));
-  await sendConfirmed(book, "item:shop-cat", buy(lost));
-  await sendConfirmed(book, "tokens:500", buy(refused("INVALID_AMOUNT")));
-  await sendConfirmed(book, "tokens:500", buy(lost));
-  assert.deepEqual(sent.slice(-4), ["id-1", "id-3", "id-4", "id-5"]);
+  const buy = (answer: () => Promise<unknown>) => ({ requestId }: { requestId: string }) => { sent.push(requestId); return answer(); };
+
+  await book.send(cat, 1, buy(lost));
+  await book.send(fern, 1, buy(refused("INTERNAL_ERROR")));
+  await book.send(cat, 1, buy(refused("NOT_ENOUGH_BOLTS")));
+  await book.send(fern, 2, buy(refused("CATALOGUE_CHANGED")));
+  await book.send(fern, 2, buy(lost));
+  assert.deepEqual(sent, ["id-1", "id-2", "id-1", "id-2", "id-3"]);
 });
 
-test("blocked storage still keeps IDs for the page, and making an ID never throws out of Confirm", async () => {
-  let n = 0;
-  const blocked = requestBook(() => { throw new DOMException("blocked", "SecurityError"); }, () => `id-${++n}`);
-  assert.equal(blocked.take("item:shop-cat"), "id-1");
-  assert.equal(blocked.take("item:shop-cat"), "id-1");
-  // Plain-HTTP LAN dev has no randomUUID; getRandomValues still makes the ID.
+test("a failed storage write prevents a charge, including when reloading a pending request", async () => {
+  const storage = tabStorage();
+  const intent = staffIntent("tokens:5");
+  const page = requestBook(() => storage, () => "id-1");
+  await page.send(intent, 1, lost);
+  const full = requestBook(() => ({
+    ...storage,
+    setItem: () => { throw new DOMException("full", "QuotaExceededError"); },
+  }), () => "id-2");
+  let sends = 0;
+  const charge = async () => { sends++; };
+  const failed = { ok: false, failure: { code: "STORAGE_UNAVAILABLE", reload: false, keepRequest: true } };
+  assert.deepEqual(await full.send(intent, 1, charge), failed);
+  assert.deepEqual(await full.send(staffIntent("tokens:1"), 1, charge), failed);
+  const blocked = requestBook(() => { throw new DOMException("blocked", "SecurityError"); }, () => "id-3");
+  assert.deepEqual(await blocked.send(intent, 1, charge), failed);
+  assert.equal(sends, 0);
+  assert.equal(page.has(intent), true);
   assert.match(newRequestId({ getRandomValues: crypto.getRandomValues.bind(crypto) }), /^[0-9a-f]{32}$/);
-  // With no way to make an ID at all, the dialog shows a failure and nothing is sent.
-  const broken = requestBook(() => undefined, () => { throw new ReferenceError("crypto is not defined"); });
-  let sent = false;
-  assert.deepEqual(await sendConfirmed(broken, "item:shop-cat", async () => { sent = true; }),
-    { ok: false, failure: { code: "OTHER", reload: false, keepRequest: false } });
-  assert.equal(sent, false);
+});
+
+test("a reopened store cannot start the same pending mutation again before it settles", async () => {
+  const storage = tabStorage();
+  const book = requestBook(() => storage, () => "id-1");
+  const intent = staffIntent("tokens:5");
+  let settle = (_receipt: string) => {};
+  const receipt = new Promise<string>(resolve => { settle = resolve; });
+  const first = book.send(intent, 1, () => receipt);
+  const second = await book.send(intent, 1, () => assert.fail("sent a second mutation"));
+  assert.equal(second.ok, false);
+  settle("receipt");
+  assert.deepEqual(await first, { ok: true, value: "receipt" });
+  assert.equal(book.has(intent), false);
 });
 
 test("failures say whether to reload and whether the request ID survives", () => {
-  assert.deepEqual(storeFailure({ data: { code: "CATALOGUE_CHANGED" } }), { code: "CATALOGUE_CHANGED", reload: true, keepRequest: true });
-  assert.deepEqual(storeFailure({ data: { code: "RATE_CHANGED" } }), { code: "RATE_CHANGED", reload: true, keepRequest: true });
+  assert.deepEqual(storeFailure({ data: { code: "CATALOGUE_CHANGED" } }), { code: "CATALOGUE_CHANGED", reload: true, keepRequest: false });
+  assert.deepEqual(storeFailure({ data: { code: "RATE_CHANGED" } }), { code: "RATE_CHANGED", reload: true, keepRequest: false });
   assert.deepEqual(storeFailure({ data: { code: "REQUEST_ID_CONFLICT" } }), { code: "REQUEST_ID_CONFLICT", reload: false, keepRequest: false });
   assert.deepEqual(storeFailure({ data: { code: "NOT_ENOUGH_BOLTS" } }), { code: "NOT_ENOUGH_BOLTS", reload: false, keepRequest: true });
   assert.deepEqual(storeFailure({ data: { code: "INVALID_AMOUNT" } }), { code: "INVALID_AMOUNT", reload: false, keepRequest: false });
@@ -196,6 +226,7 @@ test("every failure has plain words in English and Thai, never a raw code", () =
     }
     assert.equal(failureText(copy, storeFailure(new TypeError("Failed to fetch"))), copy.unknownError);
     assert.equal(failureText(copy, { code: "OTHER" }), copy.otherError);
+    assert.equal(failureText(copy, { code: "STORAGE_UNAVAILABLE" }), copy.storageUnavailable);
   }
 });
 

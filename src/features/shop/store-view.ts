@@ -90,13 +90,16 @@ const SHOP_CODES = new Set<string>([
 ] satisfies ShopErrorCode[]);
 
 /** Definitive answers for this request ID: the server refused the ID itself, or the amount can never pass. */
-const SETTLED_CODES = new Set(["REQUEST_ID_CONFLICT", "REQUIRED_REQUEST_ID", "REQUEST_ID_TOO_LONG", "INVALID_REQUEST_ID", "INVALID_AMOUNT"]);
+const SETTLED_CODES = new Set([
+  "REQUEST_ID_CONFLICT", "REQUIRED_REQUEST_ID", "REQUEST_ID_TOO_LONG", "INVALID_REQUEST_ID", "INVALID_AMOUNT",
+  "CATALOGUE_CHANGED", "RATE_CHANGED",
+]);
 
 /**
  * `null` code: no answer (offline, timeout), so the outcome is unknown and a retry reuses the request ID.
  * `"OTHER"`: the server refused with a code the shop has no words for, such as STAFF_ONLY or INTERNAL_ERROR.
  */
-export type StoreFailure = { code: ShopErrorCode | "OTHER" | null; reload: boolean; keepRequest: boolean };
+export type StoreFailure = { code: ShopErrorCode | "OTHER" | "STORAGE_UNAVAILABLE" | null; reload: boolean; keepRequest: boolean };
 
 export function storeFailure(error: unknown): StoreFailure {
   const raw = errorCode(error);
@@ -111,7 +114,8 @@ export function switchText(copy: Pick<ShopCopy, "isOut" | "putAway" | "outSwitch
 }
 
 /** Plain words for every failure, never a raw code. */
-export function failureText(copy: Pick<ShopCopy, "errors" | "unknownError" | "otherError">, { code }: Pick<StoreFailure, "code">) {
+export function failureText(copy: Pick<ShopCopy, "errors" | "unknownError" | "otherError" | "storageUnavailable">, { code }: Pick<StoreFailure, "code">) {
+  if (code === "STORAGE_UNAVAILABLE") return copy.storageUnavailable;
   return code === null ? copy.unknownError : code === "OTHER" ? copy.otherError : copy.errors[code];
 }
 
@@ -124,61 +128,70 @@ export function newRequestId(source: Pick<Crypto, "getRandomValues"> & { randomU
 }
 
 export type RequestStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
-const REQUEST_KEY = "track-trace:shop-request:";
-
-/**
- * The request IDs of confirmed purchases and swaps that have no answer yet, one per intent
- * (`item:<itemId>` or `tokens:<count>`). They live outside the dialogs, and in sessionStorage
- * when it works, so switching tabs, closing the store or the shop, or reloading never makes a
- * second ID for the same intent: a lost answer is retried with the ID that may already have
- * charged, and the server replays its receipt.
- */
-export function requestBook(storage: () => RequestStorage | undefined, newId: () => string) {
-  const memory = new Map<string, string>();
-  const stored = <T,>(apply: (store: RequestStorage) => T) => {
-    try {
-      const store = storage();
-      return store ? apply(store) : undefined;
-    } catch {
-      return undefined; // Storage blocked or full: memory still covers this page.
-    }
-  };
-  return {
-    take(intent: string) {
-      const key = REQUEST_KEY + intent;
-      const requestId = memory.get(key) || stored(store => store.getItem(key)) || newId();
-      memory.set(key, requestId);
-      stored(store => store.setItem(key, requestId));
-      return requestId;
-    },
-    drop(intent: string) {
-      const key = REQUEST_KEY + intent;
-      memory.delete(key);
-      stored(store => store.removeItem(key));
-    },
-  };
-}
-export type RequestBook = ReturnType<typeof requestBook>;
-
+const REQUEST_KEY = "track-trace:shop-confirmed:";
+type ConfirmedRequest = { requestId: string; version: number };
+type StaffIntent = { staffId: string; intent: string };
 export type Answer<T> = { ok: true; value: T } | { ok: false; failure: StoreFailure };
 
-/** Sends one confirmed intent with its pending request ID, which goes only after success or a definitive refusal. */
-export async function sendConfirmed<T>(book: RequestBook, intent: string, send: (requestId: string) => Promise<T>): Promise<Answer<T>> {
-  let requestId: string;
-  try {
-    requestId = book.take(intent);
-  } catch {
-    return { ok: false, failure: LOCAL_FAILURE };
+function storageKey({ staffId, intent }: StaffIntent) {
+  return REQUEST_KEY + JSON.stringify([staffId, intent]);
+}
+
+function readConfirmed(storage: RequestStorage, key: string): ConfirmedRequest | null {
+  const saved = storage.getItem(key);
+  if (saved === null) return null;
+  const request = JSON.parse(saved) as Partial<ConfirmedRequest> | null;
+  if (!request || typeof request.requestId !== "string" || typeof request.version !== "number" || !Number.isInteger(request.version)) {
+    throw new Error("Invalid saved shop request");
   }
-  try {
-    const value = await send(requestId);
-    book.drop(intent);
-    return { ok: true, value };
-  } catch (error) {
-    const failure = storeFailure(error);
-    if (!failure.keepRequest) book.drop(intent);
-    return { ok: false, failure };
-  }
+  return { requestId: request.requestId, version: request.version };
+}
+
+/**
+ * Remember the original ID and version per staff member and intent. Persist before sending
+ * so a lost reply followed by a reload can replay the exact mutation. Receipt lookup precedes
+ * version validation on the server, so a stale-version refusal also settles the saved request.
+ */
+export function requestBook(storage: () => RequestStorage, newId: () => string) {
+  const inFlight = new Set<string>();
+  return {
+    has(intent: StaffIntent) {
+      try {
+        return readConfirmed(storage(), storageKey(intent)) !== null;
+      } catch {
+        return false;
+      }
+    },
+    async send<T>(intent: StaffIntent, version: number, send: (request: ConfirmedRequest) => Promise<T>): Promise<Answer<T>> {
+      const key = storageKey(intent);
+      if (inFlight.has(key)) return { ok: false, failure: LOCAL_FAILURE };
+      let store: RequestStorage;
+      let request: ConfirmedRequest;
+      try {
+        store = storage();
+        request = readConfirmed(store, key) ?? { requestId: newId(), version };
+        store.setItem(key, JSON.stringify(request));
+      } catch {
+        return { ok: false, failure: { code: "STORAGE_UNAVAILABLE", reload: false, keepRequest: true } };
+      }
+
+      inFlight.add(key);
+      let answer: Answer<T>;
+      try {
+        answer = { ok: true, value: await send(request) };
+      } catch (error) {
+        answer = { ok: false, failure: storeFailure(error) };
+      }
+      try {
+        if (answer.ok || !answer.failure.keepRequest) store.removeItem(key);
+      } catch {
+        // Keep replaying the saved ID if storage cannot discard a settled request.
+      } finally {
+        inFlight.delete(key);
+      }
+      return answer;
+    },
+  };
 }
 
 export type OutArt = {

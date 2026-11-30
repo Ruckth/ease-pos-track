@@ -2,8 +2,8 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "@convex/_generated/api";
 
 /** The signed-in staff member's shop: undefined while loading, null without a named staff record. */
-export function useShopProgress() {
-  return useQuery(api.shop.myProgress, {});
+export function useShopProgress(enabled = true) {
+  return useQuery(api.shop.myProgress, enabled ? {} : "skip");
 }
 
 export function useShopActions() {

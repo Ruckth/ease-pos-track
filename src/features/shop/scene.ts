@@ -17,20 +17,20 @@ export type ScenePlace = {
 };
 
 /** A bay: the shutter and furnished clip cover the painted bay; the button may be narrower. */
-const bay = (left: number, right: number, hit: Partial<Pick<Box, "left" | "right">> = {}): ScenePlace => {
+const bay = (left: number, right: number, hit: Partial<Box> = {}): ScenePlace => {
   const box = { top: 31, bottom: 19.5, left, right };
   return { hit: { ...box, ...hit }, clip: box, tag: { top: 33.5, left: left + 1.3 } };
 };
 
 /**
  * Positions measured on paintings 16 and 18. Hit areas never overlap, and each is at least
- * 44 px on a 390 px phone (a 358 px scene), so the CSS minimum never pushes one into another.
+ * 44 px on a 390 px phone. The Arcade may need the CSS minimum when a scrollbar takes space.
  */
 export const SCENE: Record<MapArea, ScenePlace> = {
   street: { hit: { top: 80.5, right: 0, bottom: 0, left: 78 }, tag: { top: 87, right: 2.5 } },
   arcade: { hit: { top: 60, right: 87.4, bottom: 19.5, left: 0 }, tag: { top: 71, left: 1.5 } },
-  // The right end of the counter belongs to the token jar (JAR).
-  front_desk: bay(10.3, 62.6, { left: 12.6, right: 75 }),
+  // Stack the Front desk and jar targets so both stay 44 px wide on narrow scenes.
+  front_desk: bay(10.3, 62.6, { bottom: 44.5 }),
   workbench: bay(37.4, 27.4),
   parts_room: bay(72.6, 6.3),
   sidewalk: { hit: { top: 80.5, right: 22, bottom: 0, left: 0 } },
@@ -42,10 +42,10 @@ export const SIDEWALK_SPOTS: readonly Box[] = [18, 41, 64].map(left => ({ top: 8
 
 /**
  * The token jar on the right end of the Front desk counter. It opens the Arcade tokens tab.
- * Its button fills the bay beside the Front desk's, overlapping no other, and its count is drawn
+ * Its button sits below the Front desk's, and its count is drawn
  * inside the button, so neither can spill onto another area.
  */
-export const JAR: Pick<ScenePlace, "hit"> = { hit: { top: 50, right: 62.6, bottom: 19.5, left: 25 } };
+export const JAR: Pick<ScenePlace, "hit"> = { hit: { top: 55.5, right: 62.6, bottom: 19.5, left: 20.5 } };
 
 /** Stand-in colours for cabinet things that are out, drawn on the cabinet's tag until their sprites ship. */
 export const CABINET_ACCENTS: Record<string, string> = {
