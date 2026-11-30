@@ -38,6 +38,8 @@ export function AlertDialog({
         <BaseAlertDialog.Popup finalFocus={finalFocus && (() => finalFocus() ?? true)} className={cn(
           "fixed left-1/2 top-[calc((100dvh+env(safe-area-inset-top)-env(safe-area-inset-bottom))/2)] z-[60] max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-1rem)] overflow-auto w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 aurora-dialog rounded-2xl p-6 text-card-foreground outline-none",
           "transition-[transform,opacity] data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-starting-style:scale-[0.98] data-starting-style:opacity-0",
+          // Reduced motion: fade only, no scale.
+          "motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100",
         )}>
           <BaseAlertDialog.Title className="text-base font-semibold">{title}</BaseAlertDialog.Title>
           <BaseAlertDialog.Description className="mt-2 text-sm leading-6 text-muted-foreground">
