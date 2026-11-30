@@ -39,8 +39,11 @@ export const SCENE: Record<MapArea, ScenePlace> = {
 /** The three outdoor spots from level 4, inside the sidewalk's hit area. */
 export const SIDEWALK_SPOTS: readonly Box[] = [18, 41, 64].map(left => ({ top: 82.5, bottom: 13, left, right: 100 - left - 7 }));
 
-/** The token jar on the Front desk counter. It opens the Arcade tokens tab. */
-export const JAR: Required<Pick<ScenePlace, "hit" | "tag">> = { hit: { top: 56, right: 63.5, bottom: 31.5, left: 30 }, tag: { top: 61.5, left: 25.5 } };
+/**
+ * The token jar on the Front desk counter. It opens the Arcade tokens tab. Its button sits
+ * inside the Front desk's (and in front of it), at least 44 px on a 390 px phone.
+ */
+export const JAR: Required<Pick<ScenePlace, "hit" | "tag">> = { hit: { top: 50, right: 63, bottom: 31.5, left: 24.5 }, tag: { top: 57, left: 25.5 } };
 
 /**
  * Real art drops in here: one entry per sprite, in 1536x1024 painting pixels.

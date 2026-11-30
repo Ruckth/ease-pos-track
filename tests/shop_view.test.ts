@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { levelForExp, nextLevelAt, LEVELS, unlockedAreas } from "../shared/shop-rules";
 import type { ShopProgress } from "../shared/shop-contracts";
-import { SCENE, SIDEWALK_SPOTS, type Box } from "../src/features/shop/scene";
+import { JAR, SCENE, SIDEWALK_SPOTS, type Box } from "../src/features/shop/scene";
 import {
   acknowledgeBanner, areaStates, chipState, characterId, currentBanner, levelPercent, MAP_AREAS, NEW_RUN, opensAt, parseCharacter,
   pendingMoments, roomDetail, storeTier,
@@ -176,6 +176,14 @@ test("no two scene buttons overlap, and each is 44 px on a 390 px phone", () => 
   for (const [index, [a, boxA]] of hits.entries()) {
     for (const [b, boxB] of hits.slice(index + 1)) assert.ok(!overlaps(boxA, boxB), `${a} overlaps ${b}`);
   }
+});
+
+test("the token jar is a 44 px button inside the Front desk and no other area", () => {
+  const width = 390 - 32, height = width * 720 / 1080;
+  const { hit } = JAR, desk = SCENE.front_desk.hit;
+  assert.ok((100 - hit.left - hit.right) * width / 100 >= 44 && (100 - hit.top - hit.bottom) * height / 100 >= 44);
+  assert.ok(hit.left >= desk.left && hit.right >= desk.right && hit.top >= desk.top && hit.bottom >= desk.bottom);
+  for (const [area, place] of Object.entries(SCENE)) if (area !== "front_desk") assert.ok(!overlaps(hit, place.hit), `jar overlaps ${area}`);
 });
 
 test("every sidewalk spot sits inside the sidewalk button and no other", () => {
