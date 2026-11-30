@@ -268,8 +268,8 @@
     transition-property: transform, height, box-shadow;
   }
 
-  :root [data-sonner-toast][data-removed="true"] .app-toast-action,
-  :root [data-sonner-toast][data-front="false"][data-expanded="false"] .app-toast-action {
+  :root [data-sonner-toast][data-removed="true"] :is(.app-toast-action, .app-toast-cancel),
+  :root [data-sonner-toast][data-front="false"][data-expanded="false"] :is(.app-toast-action, .app-toast-cancel) {
     visibility: hidden;
   }
 
@@ -277,7 +277,7 @@
     color: hsl(var(--muted-foreground));
   }
 
-  :root [data-sonner-toast] [data-button].app-toast-action {
+  :root [data-sonner-toast] [data-button]:is(.app-toast-action, .app-toast-cancel) {
     min-height: 2rem;
     padding: 0 0.75rem;
     border-radius: 0.375rem;
@@ -289,13 +289,13 @@
   }
 
   @media (pointer: coarse) {
-    :root [data-sonner-toast] [data-button].app-toast-action {
+    :root [data-sonner-toast] [data-button]:is(.app-toast-action, .app-toast-cancel) {
       min-height: 2.75rem;
       min-width: 2.75rem;
     }
   }
 
-  :root [data-sonner-toast] [data-button].app-toast-action:focus-visible {
+  :root [data-sonner-toast] [data-button]:is(.app-toast-action, .app-toast-cancel):focus-visible {
     outline: 2px solid hsl(var(--ring));
     outline-offset: 2px;
   }
