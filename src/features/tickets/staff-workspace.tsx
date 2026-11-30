@@ -7,6 +7,7 @@ import type { Id } from "@convex/_generated/dataModel";
 import type { TicketSummary } from "../../../shared/ticket-contracts";
 import { useRoutingSettings } from "@/features/routing/adapters/convex";
 import { useRoutingCopy } from "@/features/routing/routing-copy";
+import { ShopChip, ShopDialog } from "@/features/shop/shop-entry";
 import { NewProjectDialog, NoProjects, ProjectMembersDialog, useCurrentProject } from "@/components/project-controls";
 import { TicketExplorer, TicketFilterFields, useTicketFilterRules } from "@/components/ticket-explorer";
 import { TicketFilterPopover } from "@/components/ticket-filter-popover";
@@ -51,7 +52,7 @@ function StaffFilterFields(props: ComponentProps<typeof TicketFilterFields>) {
   return <TicketFilterFields {...props} tags={allTags ?? props.tags} />;
 }
 
-export function StaffWorkspace({ viewer, onLogout, t3Settings = false, onT3Settings, lineSettings, onLineSettings }: {
+export function StaffWorkspace({ viewer, onLogout, t3Settings = false, onT3Settings, lineSettings, onLineSettings, shop = false, onShop }: {
   viewer: { staffId: string; name: string; email: string; role: "owner" | "staff" };
   onLogout: () => Promise<void>;
   /** The mounted T3 Settings route (APP_PATHS.staffT3Settings). */
@@ -268,7 +269,7 @@ export function StaffWorkspace({ viewer, onLogout, t3Settings = false, onT3Setti
     }}>{t("queueSkip")}</a>
     <div className={single ? "mx-auto max-w-4xl" : "mx-auto max-w-[100rem] px-3 sm:px-5 lg:pt-3 xl:px-7"}>
       <div className={single ? "hidden" : "contents"}>
-      <StaffWorkspaceNavigation inbox={project && <TicketInbox compact key={project._id} role="staff" projectId={project._id} projectKey={project.key} openTicket={onSelect} />} projects={projects} current={project} archived={showArchived} hideOnPhone={split}
+      <StaffWorkspaceNavigation shop={<ShopChip onOpen={() => onShop?.(true)} />} inbox={project && <TicketInbox compact key={project._id} role="staff" projectId={project._id} projectKey={project.key} openTicket={onSelect} />} projects={projects} current={project} archived={showArchived} hideOnPhone={split}
         search={exactProject && <div className="flex min-w-0 items-center gap-1">
           <TicketSearchInput className="min-w-0 flex-1" label={staffCopy.searchLabel(project.key)} value={searchInput} onChange={typeSearch} onClear={clearSearch} />
           <SavedSearchMenu key={project._id} staffId={viewer.staffId} projectId={project._id} projectKey={project.key} query={searchInput} archived={showArchived} onRestore={saved => {
@@ -375,6 +376,7 @@ export function StaffWorkspace({ viewer, onLogout, t3Settings = false, onT3Setti
     {t3Settings && <Dialog open onOpenChange={() => onT3Settings?.(false)} title={t("connectT3")}>
       <Suspense fallback={toolLoading}><ConnectT3Code key={viewer.staffId} requestProof={requestT3Proof} /></Suspense>
     </Dialog>}
+    {shop && <ShopDialog onClose={() => onShop?.(false)} onCreateTicket={() => { onShop?.(false); composer.show(); }} />}
     {legacyToolsEnabled && <Dialog open={nav.health} onOpenChange={nav.setHealth} title={t("healthTitle")} description={t("healthDescription")}>
       {nav.health && <Suspense fallback={toolLoading}><StaffHealth /></Suspense>}
     </Dialog>}
