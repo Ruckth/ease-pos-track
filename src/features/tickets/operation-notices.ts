@@ -26,6 +26,11 @@ export function dismissNotices(toaster: { dismiss: () => unknown }) {
   epoch++;
   toaster.dismiss();
 }
+/** A check that stays true until the next `dismissNotices`. */
+const current = () => {
+  const born = epoch;
+  return () => epoch === born;
+};
 
 export type NoticeWords = { message: (message: OperationMessage) => string; undo: string; failure: (error: unknown) => string };
 
@@ -39,15 +44,16 @@ const readLine = (reward: RewardNotices, detail: StatusDetail) =>
  * Success notices with an Undo bound to the exact change that produced them. A status change
  * gets its shop reward line when the read returns, but only while its toast is still showing:
  * a toast that was dismissed, closed itself or was undone is never brought back. After Undo,
- * a reversal for the recipient appears as its own "Status undone" toast. Nothing from a notice
- * shows after `dismissNotices`.
+ * a reversal for the recipient appears as its own "Status undone" toast. Nothing from a notice,
+ * or from a write still saving, shows after `dismissNotices`.
  */
 export function createOperationNotices(toaster: Toaster, words: NoticeWords, reward?: RewardNotices): OperationNotices {
   return {
+    current,
     success: (message, reference, undo, detail) => {
       const title = `${reference} · ${words.message(message)}`;
-      const born = epoch;
-      const late = () => epoch !== born;
+      const live = current();
+      const late = () => !live();
       let showing = true;
       const end = () => { showing = false; };
       const options: ExternalToast = {

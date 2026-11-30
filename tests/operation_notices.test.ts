@@ -153,3 +153,16 @@ test("a Project switch or sign-out is final: nothing started before it shows a t
   await settle();
   assert.deepEqual(fresh.toasts.map(toast => toast.title), ["POS-0012 · statusUpdated", "POS-0012 · statusUpdated", "POS-0012 · Failed"]);
 });
+
+test("a change still saving when the Project switches shows no toast and reads no reward", async () => {
+  const h = harness();
+  const saving = h.operations.status(item, "done");
+  dismissNotices({ dismiss: () => {} });
+  await saving;
+  await settle();
+  assert.deepEqual([h.toasts.length, h.asked.length], [0, 0]);
+
+  // The next change, started after the switch, shows its toast as usual.
+  await h.operations.status(item, "done");
+  assert.equal(h.toasts.length, 1);
+});
