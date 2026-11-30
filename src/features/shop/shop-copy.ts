@@ -13,7 +13,7 @@ const en = {
   chipOpen: (level: number, exp: number, next: number | null) => next === null
     ? `Level ${level}. ${count(exp)} EXP. Open your shop.`
     : `Level ${level}. ${count(exp)} of ${count(next)} EXP to level ${level + 1}. Open your shop.`,
-  somethingNew: ", something new",
+  somethingNew: " Something new is waiting.",
   levelShort: (level: number) => `Lv ${level}`,
   // Top bar
   closed: "Not open",
