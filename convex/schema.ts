@@ -8,6 +8,7 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { T3_DOCTOR_AUDIENCE } from "../shared/t3-doctor";
 import { assignment, classification, routingTables } from "./routing_schema";
+import { shopTables } from "./shop_schema";
 
 export const tagColor = v.union(v.literal("slate"), v.literal("red"), v.literal("orange"), v.literal("green"), v.literal("blue"), v.literal("violet"));
 
@@ -184,6 +185,7 @@ export default defineSchema({
     .index("by_staff_active", ["staffId", "generation", "epochTag", "revokedAt", "expiresAt"]),
 
   ...routingTables,
+  ...shopTables,
   ticketTags: defineTable({
     name: v.string(), normalizedName: v.string(), color: tagColor,
     createdBy: sessionReference, createdAt: v.number(),

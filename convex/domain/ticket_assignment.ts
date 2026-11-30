@@ -1,4 +1,5 @@
 import { notifyAssignee } from "./staff_inbox";
+import { openForStaff } from "./shop_rewards";
 import { v } from "convex/values";
 import { requireCurrentVersion } from "../../shared/ticket-state";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -42,7 +43,11 @@ export async function assignManually(ctx: MutationCtx, ticket: Doc<"tickets">, p
     assignment: after, assigneeStaffId: input.assignee, version, updatedAt: now,
     ...(assigneeChanged ? { assigneeEventId: input.assignee === undefined ? undefined : eventId } : {}),
   });
-  if (input.assignee && assigneeChanged) await notifyAssignee(ctx, ticket, input.assignee, eventId);
+  if (input.assignee && assigneeChanged) {
+    await notifyAssignee(ctx, ticket, input.assignee, eventId);
+    const assigneeId = ctx.db.normalizeId("staff", input.assignee);
+    if (assigneeId) await openForStaff(ctx, assigneeId, now, ticket._id);
+  }
   return { version, eventId };
 }
 

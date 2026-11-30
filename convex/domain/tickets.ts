@@ -3,6 +3,7 @@
 import type { MutationCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
 import { notifyIntake } from "./staff_inbox";
+import { openForStaff, recordStatusEdge } from "./shop_rewards";
 import { recordCustomerUpdate } from "./inbox";
 import { validateAnnotationBudget, type AnnotationRecord } from "../annotation_state";
 import { requireLegacyMedia } from "../pilot_access";
@@ -192,6 +193,7 @@ export async function applyTicketChange(
     ...(input.sourceEventId === undefined ? {} : { sourceEventId: input.sourceEventId }),
     createdAt: plan.updatedAt,
   });
+  await recordStatusEdge(ctx, { doc: input.doc, before: plan.before, after: plan.after, author: input.author, now: plan.updatedAt });
   if (plan.after.lifecycle === "active" && (plan.before.status !== plan.after.status || input.action === "restored")) {
     await recordCustomerUpdate(ctx, input.doc, eventId, plan.after.status, visibilityVersion, input.action === "restored");
   }
@@ -273,6 +275,7 @@ export async function createTicketRecord(ctx: MutationCtx, input: NewTicket) {
     ...input.author,
     createdAt: input.now,
   });
+  if (input.author.actorRole === "staff" && input.author.actorStaffId) await openForStaff(ctx, input.author.actorStaffId, input.now, ticketId);
   await notifyIntake(ctx, created);
   for (const annotation of annotations) {
     await recordAnnotationEvent(ctx, {
