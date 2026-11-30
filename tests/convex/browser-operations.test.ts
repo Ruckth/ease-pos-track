@@ -1,17 +1,20 @@
 import { identityTest } from "./identity-harness";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { ExternalToast } from "sonner";
 import { api, internal } from "../../convex/_generated/api";
 import schema from "../../convex/schema";
+import { rewardCopy } from "../../src/features/shop/reward-copy";
+import { createOperationNotices } from "../../src/features/tickets/operation-notices";
 import { ticketOperations, type TicketAdapter } from "../../src/features/tickets/operations";
 import { modules } from "./modules";
+import { routingFixture, STAFF, TOKEN } from "./ticket-routing-fixture";
 
 beforeEach(() => { vi.stubEnv("LOCAL_FIXTURES_ENABLED", "true"); vi.stubEnv("CONVEX_CLOUD_URL", "http://127.0.0.1:3212"); });
 afterEach(() => vi.unstubAllEnvs());
 
-test("both browser roles share edit, annotation and undo intent through registered handlers; conflicts never retry", async () => {
-  const t = identityTest(modules);
-  const seed = await t.mutation(internal.seed.install, {});
-  const adapterFor = (token: string): TicketAdapter => ({
+/** The browser's TicketAdapter over the test harness, signed in as `token`. */
+function browserAdapter(t: ReturnType<typeof identityTest>, token: string): TicketAdapter {
+  return {
     edit: args => t.mutation(api.tickets.editTicket, { ...args, token }), undoEdit: args => t.mutation(api.tickets.undoTicketEdit, { ...args, token }),
     status: args => t.mutation(api.tickets.updateTicketStatus, { ...args, token }), undoStatus: args => t.mutation(api.tickets.undoTicketStatus, { ...args, token }),
     urgency: args => t.mutation(api.tickets.updateUrgencyScore, { ...args, token }), undoUrgency: args => t.mutation(api.tickets.undoUrgencyScore, { ...args, token }),
@@ -19,7 +22,13 @@ test("both browser roles share edit, annotation and undo intent through register
     addAnnotation: args => t.mutation(api.annotations.addAnnotation, { ...args, token }), updateAnnotation: args => t.mutation(api.annotations.updateAnnotation, { ...args, token }),
     undoAnnotation: args => t.mutation(api.annotations.undoAnnotationUpdate, { ...args, token }), removeAnnotation: args => t.mutation(api.annotations.removeAnnotation, { ...args, token }),
     restoreAnnotation: args => t.mutation(api.annotations.restoreAnnotation, { ...args, token }),
-  });
+  };
+}
+
+test("both browser roles share edit, annotation and undo intent through registered handlers; conflicts never retry", async () => {
+  const t = identityTest(modules);
+  const seed = await t.mutation(internal.seed.install, {});
+  const adapterFor = (token: string) => browserAdapter(t, token);
   const id = seed.tickets[1];
   await t.run(ctx => ctx.db.patch(id, { media: [{ key: "fake", url: "https://fixture.invalid/image", name: "fixture.png", size: 1, type: "image/png" }] }));
   for (const token of [seed.sessions[0], seed.sessions[1]]) {
@@ -73,4 +82,40 @@ test("both browser roles share edit, annotation and undo intent through register
   expect(await readStaff()).toMatchObject({ status: "acknowledged", urgencyScore: 75, lifecycle: "active" });
   const foreign = ticketOperations(adapterFor(seed.sessions[2]), { success: () => {} });
   await expect(foreign.edit(await readStaff(), "Foreign", "")).rejects.toMatchObject({ data: { code: "TICKET_UNAVAILABLE" }, disposition: "rejected" });
+});
+
+test("the status notice adds the shop reward line for the paid staff member only, and the reversal after Undo", async () => {
+  const f = await routingFixture();
+  const ticketId = await f.create("Printer prints blank receipts", TOKEN.owner);
+  const read = async () => (await f.t.query(api.tickets.getTicket, { token: TOKEN.owner, id: ticketId }))!;
+  await f.t.mutation(api.ticket_routing.assign, { token: TOKEN.owner, ticketId, assignee: STAFF.primary, held: false, expectedVersion: (await read()).version });
+  const signedIn = (token: string) => {
+    const toasts: { title: string; options?: ExternalToast }[] = [];
+    const notices = createOperationNotices(
+      { success: (title, options) => toasts.push({ title, options }), error: title => toasts.push({ title }) },
+      { message: () => "Status updated", undo: "Undo", failure: String },
+      { copy: rewardCopy.en, openShop: () => {}, read: detail => f.t.query(api.shop.transitionReward, { token, ...detail }) },
+    );
+    return { toasts, operations: ticketOperations(browserAdapter(f.t, token), notices) };
+  };
+
+  // The assignee resolves a Ticket someone else created: paid, and Level 2 opens the Workbench.
+  const primary = signedIn(TOKEN.primary);
+  const resolved = await primary.operations.status(await read(), "done");
+  await vi.waitFor(() => expect(primary.toasts).toHaveLength(2));
+  expect(primary.toasts[1]).toMatchObject({ title: "POS-0001 · Status updated", options: {
+    id: `ticket-status-${ticketId}-${resolved.version}`,
+    description: "+10 EXP · +10 Bolts · Level 2! The Workbench is open.", cancel: { label: "See your shop" },
+  } });
+  (primary.toasts[1].options!.action as unknown as { onClick: () => void }).onClick();
+  await vi.waitFor(() => expect(primary.toasts).toHaveLength(3));
+  expect(primary.toasts[2]).toMatchObject({ title: "POS-0001 · Status undone", options: { description: "−10 EXP · −10 Bolts" } });
+
+  // The owner resolves the same Ticket: the reward goes to the assignee, so the owner's notice has no line.
+  const owner = signedIn(TOKEN.owner);
+  await owner.operations.status(await read(), "done");
+  await new Promise(resolve => setTimeout(resolve, 50));
+  expect(owner.toasts).toHaveLength(1);
+  expect(owner.toasts[0].options?.description).toBeUndefined();
+  expect(await f.t.query(api.shop.myProgress, { token: TOKEN.primary })).toMatchObject({ exp: 10, bolts: 10 });
 });
