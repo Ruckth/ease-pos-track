@@ -41,11 +41,15 @@ export const SCENE: Record<MapArea, ScenePlace> = {
 export const SIDEWALK_SPOTS: readonly Box[] = [18, 41, 64].map(left => ({ top: 82.5, bottom: 13, left, right: 100 - left - 7 }));
 
 /**
- * The token jar on the right end of the Front desk counter. It opens the Arcade tokens tab.
- * Its button sits below the Front desk's, and its count is drawn
- * inside the button, so neither can spill onto another area.
+ * The token jar on the Front desk counter. It opens the Arcade tokens tab. Its button sits below
+ * the Front desk's and clear of the Arcade's. The jar and its count are drawn in `art`, on the
+ * front of the counter left of the customer in painting 18 (right-aligned, clear of the Arcade
+ * tag), so they cover no person in either painting and stay inside the button.
  */
-export const JAR: Pick<ScenePlace, "hit"> = { hit: { top: 55.5, right: 62.6, bottom: 19.5, left: 20.5 } };
+export const JAR: { hit: Box; art: Box } = {
+  hit: { top: 55.5, right: 62.6, bottom: 19.5, left: 12.9 },
+  art: { top: 68, right: 73.3, bottom: 20.1, left: 13 },
+};
 
 /** Stand-in colours for cabinet things that are out, drawn on the cabinet's tag until their sprites ship. */
 export const CABINET_ACCENTS: Record<string, string> = {

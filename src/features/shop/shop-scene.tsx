@@ -84,19 +84,20 @@ export function ShopScene({ progress, shownLevel, onOpenArea, onOpenTokens }: Sh
     })}
     {SIDEWALK_SPOTS.map((spot, index) => <i key={index} className={cn("shop-spot", state.sidewalk.open && "on")} style={boxStyle(spot)} aria-hidden />)}
     <i className={cn("shop-lights", state.rooftop.open && "on")} aria-hidden />
+    {/* Under the buttons, so a click on the jar or its count reaches the jar's button. */}
+    {jar && <span className="shop-jar-art" style={boxStyle(JAR.art)} aria-hidden>
+      {/* No jar painting yet: a glass jar that fills in four stages. */}
+      {!jar.sprite && <span className="shop-jar"><i style={{ height: `${jarFill(progress.tokens)}%` }} /></span>}
+      <span className="shop-jar-tag"><Coins />{copy.jarTag(progress.tokens)}</span>
+    </span>}
     {states.flatMap((row, index) => {
       const label = `${copy.areas[row.area]} · ${areaStatus(copy, row, tier)}`;
       return [<button key={row.area} type="button" className="shop-hit" style={boxStyle(SCENE[row.area].hit)}
         aria-label={label} title={label} tabIndex={index === active ? 0 : -1}
         onFocus={() => setActive(index)} onClick={() => onOpenArea(row.area)} />,
       // The jar sits on the counter, so it follows the Front desk for the arrow keys.
-      // Its count is inside the button, so a click on the count opens the jar, never a neighbour.
-      row.area === "front_desk" && jar && <button key="jar" type="button" className="shop-hit shop-jar-hit" style={boxStyle(JAR.hit)}
-        aria-label={jar.label} title={jar.label} tabIndex={-1} onClick={onOpenTokens}>
-        {/* No jar painting yet: a glass jar that fills in four stages. */}
-        {!jar.sprite && <span className="shop-jar" aria-hidden><i style={{ height: `${jarFill(progress.tokens)}%` }} /></span>}
-        <span className="shop-jar-tag"><Coins aria-hidden />{copy.jarTag(progress.tokens)}</span>
-      </button>];
+      row.area === "front_desk" && jar && <button key="jar" type="button" className="shop-hit" style={boxStyle(JAR.hit)}
+        aria-label={jar.label} title={jar.label} tabIndex={-1} onClick={onOpenTokens} />];
     })}
   </div>;
 }
