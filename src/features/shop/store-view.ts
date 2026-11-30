@@ -89,10 +89,11 @@ const SHOP_CODES = new Set<string>([
   "INVALID_CHARACTER", "INVALID_AMOUNT",
 ] satisfies ShopErrorCode[]);
 
-/** Definitive answers for this request ID: the server refused the ID itself, or the amount can never pass. */
+/** The server rejected the request ID itself or refused the operation after checking for a receipt. */
 const SETTLED_CODES = new Set([
   "REQUEST_ID_CONFLICT", "REQUIRED_REQUEST_ID", "REQUEST_ID_TOO_LONG", "INVALID_REQUEST_ID", "INVALID_AMOUNT",
-  "CATALOGUE_CHANGED", "RATE_CHANGED",
+  "CATALOGUE_CHANGED", "RATE_CHANGED", "SHOP_CLOSED", "ITEM_UNAVAILABLE", "ITEM_LOCKED", "ITEM_OWNED",
+  "NOT_ENOUGH_BOLTS", "NOT_ENOUGH_TOKENS",
 ]);
 
 /**
@@ -149,8 +150,8 @@ function readConfirmed(storage: RequestStorage, key: string): ConfirmedRequest |
 
 /**
  * Remember the original ID and version per staff member and intent. Persist before sending
- * so a lost reply followed by a reload can replay the exact mutation. Receipt lookup precedes
- * version validation on the server, so a stale-version refusal also settles the saved request.
+ * so a lost reply followed by a reload can replay the exact mutation. A refusal checked after
+ * the receipt lookup settles the saved request because the server would have replayed a receipt.
  */
 export function requestBook(storage: () => RequestStorage, newId: () => string) {
   const inFlight = new Set<string>();
