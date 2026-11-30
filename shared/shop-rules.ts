@@ -57,7 +57,7 @@ export const CATALOGUE: readonly CatalogueItem[] = [
     price: { currency: "bolts", amount: 10 }, listed: true,
   },
   {
-    itemId: "card-terminal", name: "Card terminal", kind: "furniture",
+    itemId: "card-terminal", name: "Payment terminal", kind: "furniture",
     tier: 1, minLevel: 1, area: "front_desk", spot: "front-desk-counter",
     price: { currency: "bolts", amount: 10 }, listed: true,
   },

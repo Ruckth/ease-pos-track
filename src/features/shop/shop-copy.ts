@@ -9,14 +9,14 @@ const en = {
   title: "Your shop",
   shop: "Shop",
   // Level chip
-  chipClosed: "Your shop is closed. It opens with your first Ticket.",
+  chipClosed: "Your shop hasn't opened yet. It opens with your first Ticket.",
   chipOpen: (level: number, exp: number, next: number | null) => next === null
     ? `Level ${level}. ${count(exp)} EXP. Open your shop.`
     : `Level ${level}. ${count(exp)} of ${count(next)} EXP to level ${level + 1}. Open your shop.`,
   somethingNew: ", something new",
   levelShort: (level: number) => `Lv ${level}`,
   // Top bar
-  closed: "Closed",
+  closed: "Not open",
   expOf: (exp: number, next: number | null) => next === null ? `${count(exp)} EXP` : `${count(exp)} / ${count(next)} EXP`,
   expBar: "EXP to the next level",
   bolts: (n: number) => `${count(n)} Bolts`,
@@ -24,8 +24,8 @@ const en = {
   tokens: (n: number) => n === 1 ? "1 token" : `${count(n)} tokens`,
   character: "Character",
   // Closed shop
-  closedHeading: "Your shop is closed",
-  closedBody: "It opens the first time you create a Ticket or a Ticket is assigned to you. After that, every Resolved Ticket earns EXP and Bolts to grow it.",
+  closedHeading: "Your shop hasn't opened yet",
+  closedBody: "It opens the first time you create a Ticket or a Ticket is assigned to you. Then you earn EXP and Bolts when a Ticket assigned to you is Resolved. A Ticket you create and resolve yourself earns nothing.",
   createTicket: "Create a Ticket",
   goToTickets: "Go to Tickets",
   private: "Only you can see your shop. Customers never see it.",
@@ -106,7 +106,7 @@ const en = {
 const itemNames = new Map(CATALOGUE.map(item => [item.itemId, item.name]));
 
 const thItems: Record<string, string> = {
-  "potted-fern": "ต้นเฟิร์นในกระถาง", "card-terminal": "เครื่องรูดบัตร", "work-apron": "ผ้ากันเปื้อนช่าง",
+  "potted-fern": "ต้นเฟิร์นในกระถาง", "card-terminal": "เครื่องชำระเงิน", "work-apron": "ผ้ากันเปื้อนช่าง",
   "product-display-board": "บอร์ดโชว์สินค้า", "parts-bins": "กล่องใส่อะไหล่", "pegboard-tool-set": "ชุดเครื่องมือบนเพกบอร์ด",
   "shop-cat": "แมวประจำร้าน", "cabinet-paint-sunset": "สีตู้เกม: Sunset", "led-counter-strip": "ไฟ LED หน้าเคาน์เตอร์",
   "red-hoodie": "เสื้อฮู้ดสีแดง", "laptop-with-check": "แล็ปท็อปพร้อมเครื่องหมายถูก", "overalls": "ชุดเอี๊ยม",
@@ -126,21 +126,21 @@ const thGifts: Record<string, string> = {
 const th: typeof en = {
   title: "ร้านของคุณ",
   shop: "ร้าน",
-  chipClosed: "ร้านของคุณยังปิดอยู่ จะเปิดเมื่อมี Ticket แรก",
+  chipClosed: "ร้านของคุณยังไม่เปิด จะเปิดเมื่อมี Ticket แรก",
   chipOpen: (level, exp, next) => next === null
     ? `เลเวล ${level} มี ${count(exp)} EXP เปิดร้านของคุณ`
     : `เลเวล ${level} มี ${count(exp)} จาก ${count(next)} EXP สู่เลเวล ${level + 1} เปิดร้านของคุณ`,
   somethingNew: " มีของใหม่",
   levelShort: level => `Lv ${level}`,
-  closed: "ปิดอยู่",
+  closed: "ยังไม่เปิด",
   expOf: en.expOf,
   expBar: "EXP สู่เลเวลถัดไป",
   bolts: n => `${count(n)} Bolts`,
   owed: n => `คุณติดค้าง ${count(n)} Bolts รางวัลครั้งถัดไปจะหักชดเชยให้`,
   tokens: n => `${count(n)} โทเค็น`,
   character: "ตัวละคร",
-  closedHeading: "ร้านของคุณยังปิดอยู่",
-  closedBody: "ร้านจะเปิดครั้งแรกเมื่อคุณสร้าง Ticket หรือมี Ticket มอบหมายให้คุณ หลังจากนั้นทุก Ticket ที่แก้ไขแล้วจะได้ EXP และ Bolts เพื่อขยายร้าน",
+  closedHeading: "ร้านของคุณยังไม่เปิด",
+  closedBody: "ร้านจะเปิดครั้งแรกเมื่อคุณสร้าง Ticket หรือมี Ticket มอบหมายให้คุณ จากนั้นคุณจะได้ EXP และ Bolts เมื่อ Ticket ที่มอบหมายให้คุณแก้ไขแล้ว Ticket ที่คุณสร้างและแก้ไขเองจะไม่ได้รางวัล",
   createTicket: "สร้าง Ticket",
   goToTickets: "ไปที่ Ticket",
   private: "มีเพียงคุณที่เห็นร้านของคุณ ลูกค้าไม่เห็นร้านนี้",
