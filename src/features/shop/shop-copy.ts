@@ -9,10 +9,11 @@ const en = {
   title: "Your shop",
   shop: "Shop",
   // Level chip
-  chipClosed: "Your shop hasn't opened yet. It opens with your first Ticket.",
+  // The chip's accessible name is its visible text ("Shop" / "Lv N") followed by these details.
+  chipClosed: ". Your shop hasn't opened yet. It opens with your first Ticket.",
   chipOpen: (level: number, exp: number, next: number | null) => next === null
-    ? `Level ${level}. ${count(exp)} EXP. Open your shop.`
-    : `Level ${level}. ${count(exp)} of ${count(next)} EXP to level ${level + 1}. Open your shop.`,
+    ? `. ${count(exp)} EXP. Open your shop.`
+    : `. ${count(exp)} of ${count(next)} EXP to level ${level + 1}. Open your shop.`,
   somethingNew: " Something new is waiting.",
   levelShort: (level: number) => `Lv ${level}`,
   // Top bar
@@ -126,10 +127,10 @@ const thGifts: Record<string, string> = {
 const th: typeof en = {
   title: "ร้านของคุณ",
   shop: "ร้าน",
-  chipClosed: "ร้านของคุณยังไม่เปิด จะเปิดเมื่อมี Ticket แรก",
+  chipClosed: " ร้านของคุณยังไม่เปิด จะเปิดเมื่อมี Ticket แรก",
   chipOpen: (level, exp, next) => next === null
-    ? `เลเวล ${level} มี ${count(exp)} EXP เปิดร้านของคุณ`
-    : `เลเวล ${level} มี ${count(exp)} จาก ${count(next)} EXP สู่เลเวล ${level + 1} เปิดร้านของคุณ`,
+    ? ` มี ${count(exp)} EXP เปิดร้านของคุณ`
+    : ` มี ${count(exp)} จาก ${count(next)} EXP สู่เลเวล ${level + 1} เปิดร้านของคุณ`,
   somethingNew: " มีของใหม่",
   levelShort: level => `Lv ${level}`,
   closed: "ยังไม่เปิด",
