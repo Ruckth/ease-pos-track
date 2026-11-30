@@ -26,6 +26,7 @@ import { SubmitTicket } from "./staff-composer";
 import { StaffTicketDialog } from "./staff-ticket-dialog";
 import { useComposer } from "./use-composer";
 import { useTicketOperations } from "./use-ticket-operations";
+import { currentNotices } from "./operation-notices";
 import { TicketOperationFailure } from "./operations";
 import { useFreshTicket } from "./adapters/fresh-ticket-status";
 import { formatTicketNumber } from "../../../shared/ticket-numbers";
@@ -223,6 +224,8 @@ export function StaffWorkspace({ viewer, onLogout, t3Settings = false, onT3Setti
     if (!item || busy.has(id) || inFlight.current.has(id)) return false;
     inFlight.current.add(id);
     setRestoring(new Set(inFlight.current));
+    // The fallback below toasts directly, so it needs the same check as the operation's own notice.
+    const live = currentNotices();
     try { await operations.restore(item); return true; }
     catch (error) {
       // A conflict or rejection is reported; the row's live subscription carries the latest version.
@@ -230,7 +233,9 @@ export function StaffWorkspace({ viewer, onLogout, t3Settings = false, onT3Setti
       // Absence from the archive cannot tell restore, purge claim and lost access apart, so read the Ticket by ID.
       const reference = formatTicketNumber(item.ticketNumber, item.projectKey);
       const current = await readTicket(item.projectId, item._id).catch(() => undefined);
-      if (current?.lifecycle === "active") { toast.success(staffCopy.restoreConfirmed(reference)); return true; }
+      const quiet = !live();
+      if (current?.lifecycle === "active") { if (!quiet) toast.success(staffCopy.restoreConfirmed(reference)); return true; }
+      if (quiet) return false;
       if (current?.lifecycle === "archived") toast.info(staffCopy.restoreStillArchived(reference));
       else toast.error(staffCopy.restoreUnresolved(reference));
       return false;

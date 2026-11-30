@@ -169,7 +169,7 @@ const overlaps = (a: Box, b: Box) =>
  * The scene's width in the shop dialog: 16 px padding a side on phones (20 px from 640 px), and
  * at most 896 px with padding on a desktop. The scene is 3:2.
  */
-const SCENE_WIDTHS = { 390: 390 - 32, "390 with scrollbar": 390 - 32 - 15, 621: 621 - 32, 1280: 896 - 40 };
+const SCENE_WIDTHS = { "320 with scrollbar": 320 - 32 - 15, 360: 360 - 32, 390: 390 - 32, "390 with scrollbar": 390 - 32 - 15, 621: 621 - 32, 1280: 896 - 40 };
 
 /** A box as drawn: `.shop-hit` has a 44 px minimum, which grows a small button right and down. */
 function drawn(box: Box, width: number): Box {
@@ -192,10 +192,17 @@ test("no two scene buttons overlap at 390, 621 and 1280 px, and each is 44 px on
   }
 });
 
-test("the token jar and its count sit inside the Front desk bay", () => {
-  // The count is drawn inside the jar's button (overflow hidden), so the button bounds it.
-  const { hit } = JAR, bay = SCENE.front_desk.clip!;
+test("the token jar and its count sit inside the jar's button, inside the Front desk bay", () => {
+  const { hit, art } = JAR, bay = SCENE.front_desk.clip!;
   assert.ok(hit.left >= bay.left && hit.right >= bay.right && hit.top >= bay.top && hit.bottom >= bay.bottom);
+  // The art box clips the jar and its count (overflow hidden), so it bounds both.
+  assert.ok(art.left >= hit.left && art.right >= hit.right && art.top >= hit.top && art.bottom >= hit.bottom);
+});
+
+test("the token jar covers neither person at the counter", () => {
+  // The cashier down to the counter top and the customer, painting 18, in percent. Painting 16 has nobody.
+  const people: Box[] = [{ top: 54.6, right: 74.5, bottom: 32.3, left: 19 }, { top: 54.6, right: 64.4, bottom: 18, left: 26.9 }];
+  for (const person of people) assert.ok(!overlaps(JAR.art, person));
 });
 
 test("every sidewalk spot sits inside the sidewalk button and no other", () => {

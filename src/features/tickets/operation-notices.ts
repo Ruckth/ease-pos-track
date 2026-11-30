@@ -17,6 +17,21 @@ export type Toaster = {
   error: (title: string) => unknown;
 };
 
+let epoch = 0;
+/**
+ * Closes every toast for a Project switch or sign-out, for good: work started before this call
+ * (a reward read, an Undo still in flight) never shows a notice afterwards.
+ */
+export function dismissNotices(toaster: { dismiss: () => unknown }) {
+  epoch++;
+  toaster.dismiss();
+}
+/** A check that stays true until the next `dismissNotices`. Take it before work that ends in a toast. */
+export const currentNotices = () => {
+  const born = epoch;
+  return () => epoch === born;
+};
+
 export type NoticeWords = { message: (message: OperationMessage) => string; undo: string; failure: (error: unknown) => string };
 
 // One toast per transition, so a late reward never lands on another change's notice.
@@ -29,12 +44,16 @@ const readLine = (reward: RewardNotices, detail: StatusDetail) =>
  * Success notices with an Undo bound to the exact change that produced them. A status change
  * gets its shop reward line when the read returns, but only while its toast is still showing:
  * a toast that was dismissed, closed itself or was undone is never brought back. After Undo,
- * a reversal for the recipient appears as its own "Status undone" toast.
+ * a reversal for the recipient appears as its own "Status undone" toast. Nothing from a notice,
+ * or from a write still saving, shows after `dismissNotices`.
  */
 export function createOperationNotices(toaster: Toaster, words: NoticeWords, reward?: RewardNotices): OperationNotices {
   return {
+    current: currentNotices,
     success: (message, reference, undo, detail) => {
       const title = `${reference} · ${words.message(message)}`;
+      const live = currentNotices();
+      const late = () => !live();
       let showing = true;
       const end = () => { showing = false; };
       const options: ExternalToast = {
@@ -45,15 +64,15 @@ export function createOperationNotices(toaster: Toaster, words: NoticeWords, rew
             if (!reward || !detail || !after) return;
             const undone = { ticketId: detail.ticketId, version: after.version };
             void readLine(reward, undone).then(line => {
-              if (line) toaster.success(`${reference} · ${reward.copy.statusUndone}`, { id: statusToastId(undone), description: line.text });
+              if (line && !late()) toaster.success(`${reference} · ${reward.copy.statusUndone}`, { id: statusToastId(undone), description: line.text });
             });
-          }, error => toaster.error(`${reference} · ${words.failure(error)}`));
+          }, error => { if (!late()) toaster.error(`${reference} · ${words.failure(error)}`); });
         } },
       };
       toaster.success(title, options);
       if (!reward || !detail) return;
       void readLine(reward, detail).then(line => {
-        if (!line || !showing) return;
+        if (!line || !showing || late()) return;
         toaster.success(title, { ...options, description: line.text,
           cancel: line.seeShop ? { label: reward.copy.seeShop, onClick: reward.openShop } : undefined });
       });

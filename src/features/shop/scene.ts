@@ -24,11 +24,12 @@ const bay = (left: number, right: number, hit: Partial<Box> = {}): ScenePlace =>
 
 /**
  * Positions measured on paintings 16 and 18. Hit areas never overlap, and each is at least
- * 44 px on a 390 px phone. The Arcade may need the CSS minimum when a scrollbar takes space.
+ * 44 px on a 390 px phone. Down to a 320 px phone with a scrollbar (a 273 px scene) the Arcade
+ * takes the CSS minimum width, and the jar starts right of it; its 24.5% height is 44 px there.
  */
 export const SCENE: Record<MapArea, ScenePlace> = {
   street: { hit: { top: 80.5, right: 0, bottom: 0, left: 78 }, tag: { top: 87, right: 2.5 } },
-  arcade: { hit: { top: 60, right: 87.4, bottom: 19.5, left: 0 }, tag: { top: 71, left: 1.5 } },
+  arcade: { hit: { top: 56, right: 87.4, bottom: 19.5, left: 0 }, tag: { top: 71, left: 1.5 } },
   // Stack the Front desk and jar targets so both stay 44 px wide on narrow scenes.
   front_desk: bay(10.3, 62.6, { bottom: 44.5 }),
   workbench: bay(37.4, 27.4),
@@ -41,11 +42,16 @@ export const SCENE: Record<MapArea, ScenePlace> = {
 export const SIDEWALK_SPOTS: readonly Box[] = [18, 41, 64].map(left => ({ top: 82.5, bottom: 13, left, right: 100 - left - 7 }));
 
 /**
- * The token jar on the right end of the Front desk counter. It opens the Arcade tokens tab.
- * Its button sits below the Front desk's, and its count is drawn
- * inside the button, so neither can spill onto another area.
+ * The token jar on the Front desk counter. It opens the Arcade tokens tab. Its button sits below
+ * the Front desk's and clear of the Arcade's. The jar and its count are drawn in `art`, on the
+ * front of the counter left of the customer in painting 18 (right-aligned, clear of the Arcade
+ * tag), so they cover no person in either painting and stay inside the button.
  */
-export const JAR: Pick<ScenePlace, "hit"> = { hit: { top: 55.5, right: 62.6, bottom: 19.5, left: 20.5 } };
+export const JAR: { hit: Box; art: Box } = {
+  // 16.2% clears the Arcade's 44 px minimum on a 320 px phone with a scrollbar (273 px scene).
+  hit: { top: 55.5, right: 62.6, bottom: 19.5, left: 16.2 },
+  art: { top: 68, right: 73.3, bottom: 20.1, left: 16.2 },
+};
 
 /** Stand-in colours for cabinet things that are out, drawn on the cabinet's tag until their sprites ship. */
 export const CABINET_ACCENTS: Record<string, string> = {
