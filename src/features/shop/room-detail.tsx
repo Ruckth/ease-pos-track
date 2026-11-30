@@ -1,0 +1,47 @@
+import type { ReactNode } from "react";
+import { Dialog } from "@/components/ui/dialog";
+import { areaStatus, shortDate, useShopCopy } from "./shop-copy";
+import type { RoomDetail, RoomItem } from "./shop-view";
+
+export type RoomDetailProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  detail: RoomDetail;
+  tier: 1 | 2 | 3;
+  /** Per-item controls, such as the Out / Put away switch. Names only without it. */
+  itemAction?: (row: RoomItem) => ReactNode;
+  /** Extra content after the list, such as "Stand here" or "View in store". */
+  children?: ReactNode;
+};
+
+/** A side panel on wide screens and full screen at 390 px. */
+export function RoomDetailSheet({ open, onOpenChange, detail, tier, itemAction, children }: RoomDetailProps) {
+  const { copy, language } = useShopCopy();
+  const status = detail.open
+    ? detail.opening && copy.openedBy(shortDate(language, detail.opening.at), detail.opening.ticketRef)
+    : detail.opensAt <= 1 ? copy.lockedFirst : copy.lockedLevel(detail.opensAt, detail.expToGo, detail.ticketsToGo);
+  const note = copy.areaNotes[detail.area];
+  return <Dialog open={open} onOpenChange={onOpenChange} placement="side" title={copy.areas[detail.area]} description={areaStatus(copy, detail, tier)}>
+    <div className="flex flex-col gap-4">
+      {(status || note) && <div className="space-y-1">
+        {status && <p>{status}</p>}
+        {note && <p className="text-sm text-muted-foreground">{note}</p>}
+      </div>}
+      {detail.gift && <p className="text-sm">{copy.gift(copy.giftName(detail.gift))}</p>}
+      {detail.area !== "street" && <section aria-labelledby="shop-room-things" className="space-y-2">
+        <h3 id="shop-room-things" className="text-sm font-semibold">{detail.open ? copy.thingsHere : copy.waiting}</h3>
+        {detail.items.length === 0 ? <p className="text-sm text-muted-foreground">{copy.nothingYet}</p> :
+          <ul className="divide-y divide-border/60 rounded-lg border">
+            {detail.items.map(row => <li key={row.item.itemId} className="flex min-h-11 items-center justify-between gap-3 px-3 py-2">
+              <span className="min-w-0">
+                <span className="block break-words">{copy.itemName(row.item.itemId)}</span>
+                {!row.owned && <span className="block text-xs text-muted-foreground">{copy.areas.street} · {copy.tiers[row.item.tier]}</span>}
+              </span>
+              {itemAction ? itemAction(row) : row.owned && <span className="shrink-0 text-xs font-medium text-primary">{row.out ? copy.isOut : copy.owned}</span>}
+            </li>)}
+          </ul>}
+      </section>}
+      {children}
+    </div>
+  </Dialog>;
+}
