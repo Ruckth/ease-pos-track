@@ -14,6 +14,8 @@ type AlertDialogProps = {
   keepOpen?: boolean;
   busy?: boolean;
   confirmDisabled?: boolean;
+  /** Destructive by default; "default" for confirms that remove nothing, such as a purchase. */
+  confirmVariant?: "destructive" | "default";
   children?: React.ReactNode;
 };
 
@@ -24,7 +26,7 @@ export function AlertDialog({
   description,
   confirmLabel,
   onConfirm,
-  keepOpen, busy, confirmDisabled, children,
+  keepOpen, busy, confirmDisabled, confirmVariant = "destructive", children,
 }: AlertDialogProps) {
   const { t } = useI18n();
   return (
@@ -45,9 +47,9 @@ export function AlertDialog({
               {t("cancel")}
             </BaseAlertDialog.Close>
             {keepOpen
-              ? <button type="button" aria-disabled={busy || confirmDisabled || undefined} className={buttonVariants({ variant: "destructive" })}
+              ? <button type="button" aria-disabled={busy || confirmDisabled || undefined} className={buttonVariants({ variant: confirmVariant })}
                   onClick={() => { if (!busy && !confirmDisabled) onConfirm(); }}>{confirmLabel}</button>
-              : <BaseAlertDialog.Close className={buttonVariants({ variant: "destructive" })} onClick={onConfirm}>
+              : <BaseAlertDialog.Close className={buttonVariants({ variant: confirmVariant })} onClick={onConfirm}>
                   {confirmLabel}
                 </BaseAlertDialog.Close>}
           </div>

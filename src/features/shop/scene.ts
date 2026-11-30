@@ -39,9 +39,12 @@ export const SCENE: Record<MapArea, ScenePlace> = {
 /** The three outdoor spots from level 4, inside the sidewalk's hit area. */
 export const SIDEWALK_SPOTS: readonly Box[] = [18, 41, 64].map(left => ({ top: 82.5, bottom: 13, left, right: 100 - left - 7 }));
 
+/** The token jar on the Front desk counter. It opens the Arcade tokens tab. */
+export const JAR: Required<Pick<ScenePlace, "hit" | "tag">> = { hit: { top: 56, right: 63.5, bottom: 31.5, left: 30 }, tag: { top: 61.5, left: 25.5 } };
+
 /**
  * Real art drops in here: one entry per sprite, in 1536x1024 painting pixels.
- * Keys: `item:<itemId>`, `shutter:<area>`, `area:<area>`, `character:<preset>:<skin>`.
+ * Keys: `item:<itemId>`, `shutter:<area>`, `area:<area>`, `character:<preset>:<skin>`, `jar:<0-3>` (fill stage).
  * The scene draws a sprite when its entry exists, otherwise the CSS stand-in.
  */
 export type Sprite = { src: string; x: number; y: number; w: number; h: number };

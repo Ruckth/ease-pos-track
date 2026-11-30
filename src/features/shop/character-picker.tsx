@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useShopCopy } from "./shop-copy";
@@ -20,11 +20,13 @@ function Swatch({ preset, skin }: Character) {
 }
 
 /** Four presets and three skin tones. Opens on the first visit and from the Character button. */
-export function CharacterPicker({ open, onOpenChange, current, onSave }: {
+export function CharacterPicker({ open, onOpenChange, current, onSave, children }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   current: string | null;
   onSave: (characterId: string) => Promise<unknown>;
+  /** After the form, such as the owned outfits with their Out switches. */
+  children?: ReactNode;
 }) {
   const { copy } = useShopCopy();
   const [choice, setChoice] = useState<Character>(() => parseCharacter(current) ?? { preset: "ponytail", skin: 0 });
@@ -70,5 +72,6 @@ export function CharacterPicker({ open, onOpenChange, current, onSave }: {
         <p className="text-sm text-muted-foreground">{copy.pickerNote}</p>
       </div>
     </form>
+    {children}
   </Dialog>;
 }

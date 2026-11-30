@@ -1,18 +1,22 @@
 import "./shop-scene.css";
 import { useRef, useState, type KeyboardEvent } from "react";
-import { Gamepad2, ShoppingCart, type LucideIcon } from "lucide-react";
+import { Coins, Gamepad2, ShoppingCart, type LucideIcon } from "lucide-react";
 import type { ShopProgress } from "../../../shared/shop-contracts";
 import { cn } from "@/lib/utils";
 import { areaStatus, useShopCopy } from "./shop-copy";
-import { boxStyle, pointStyle, SCENE, SIDEWALK_SPOTS, SPRITES, spriteStyle } from "./scene";
+import { boxStyle, clipStyle, JAR, pointStyle, SCENE, SIDEWALK_SPOTS, SPRITES, spriteStyle } from "./scene";
 import { SCENE_ART } from "./scene-art";
 import { areaStates, BAYS, storeTier, type AreaState, type MapArea } from "./shop-view";
+import { outArt } from "./store-view";
+import { jarStage } from "./token-view";
 
 export type ShopSceneProps = {
   progress: ShopProgress;
   /** The level drawn; below progress.level while a level-up plays, 0 for the closed look. */
   shownLevel: number;
   onOpenArea: (area: MapArea) => void;
+  /** The token jar on the Front desk counter; without it there is no jar. */
+  onOpenTokens?: () => void;
 };
 
 const STEP: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
@@ -29,7 +33,7 @@ function Padlock() {
  * The painted shop with CSS shutters, tags, sidewalk spots and roof lights. Every area is a
  * button in scene order; the arrow keys move between them with one Tab stop for the scene.
  */
-export function ShopScene({ progress, shownLevel, onOpenArea }: ShopSceneProps) {
+export function ShopScene({ progress, shownLevel, onOpenArea, onOpenTokens }: ShopSceneProps) {
   const { copy } = useShopCopy();
   const group = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
@@ -37,6 +41,8 @@ export function ShopScene({ progress, shownLevel, onOpenArea }: ShopSceneProps) 
   const state = Object.fromEntries(states.map(row => [row.area, row])) as Record<MapArea, AreaState>;
   const tier = storeTier(progress.opened ? Math.min(shownLevel, progress.level) : 1);
   const tag = (area: MapArea) => area === "street" ? copy.storeTags[tier] : area === "arcade" ? copy.arcadeTag : copy.areas[area];
+  const art = outArt(progress, shownLevel, key => SPRITES[key] !== undefined);
+  const jar = onOpenTokens && state.front_desk.open ? { label: copy.jar(progress.tokens), sprite: SPRITES[`jar:${jarStage(progress.tokens)}`] } : null;
 
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
     const buttons = Array.from(group.current?.querySelectorAll<HTMLButtonElement>(".shop-hit") ?? []);
@@ -55,6 +61,10 @@ export function ShopScene({ progress, shownLevel, onOpenArea }: ShopSceneProps) 
       const sprite = open ? SPRITES[`area:${area}`] : undefined;
       return sprite && <i key={area} className="shop-sprite" style={spriteStyle(sprite)} aria-hidden />;
     })}
+    {/* Things that are out: a sprite when one exists, otherwise the furnished bay from painting 18. */}
+    {art.bays.map(bay => <i key={`furnished:${bay}`} className="shop-art" style={{ backgroundImage: `url(${SCENE_ART.furnished})`, ...clipStyle(SCENE[bay].clip!) }} aria-hidden />)}
+    {art.sprites.map(key => <i key={key} className="shop-sprite" style={spriteStyle(SPRITES[key]!)} aria-hidden />)}
+    {jar?.sprite && <i className="shop-sprite" style={spriteStyle(jar.sprite)} aria-hidden />}
     {BAYS.map(area => <div key={area} className="shop-bay" style={boxStyle(SCENE[area].clip ?? SCENE[area].hit)} aria-hidden>
       <div className={cn("shop-shutter", state[area].open && "up")}>
         <Padlock />
@@ -69,13 +79,20 @@ export function ShopScene({ progress, shownLevel, onOpenArea }: ShopSceneProps) 
         {Marker && <Marker className="shop-tag-icon" />}<span className="shop-tag-text">{tag(area)}</span>
       </span>;
     })}
+    {/* No jar painting yet, so the tag keeps an icon marker on phones too. */}
+    {jar && <span className="shop-tag on marked" style={pointStyle(JAR.tag)} aria-hidden>
+      <Coins className="shop-tag-icon" /><span className="shop-tag-text">{copy.jarTag(progress.tokens)}</span>
+    </span>}
     {SIDEWALK_SPOTS.map((spot, index) => <i key={index} className={cn("shop-spot", state.sidewalk.open && "on")} style={boxStyle(spot)} aria-hidden />)}
     <i className={cn("shop-lights", state.rooftop.open && "on")} aria-hidden />
-    {states.map((row, index) => {
+    {states.flatMap((row, index) => {
       const label = `${copy.areas[row.area]} · ${areaStatus(copy, row, tier)}`;
-      return <button key={row.area} type="button" className="shop-hit" style={boxStyle(SCENE[row.area].hit)}
+      return [<button key={row.area} type="button" className="shop-hit" style={boxStyle(SCENE[row.area].hit)}
         aria-label={label} title={label} tabIndex={index === active ? 0 : -1}
-        onFocus={() => setActive(index)} onClick={() => onOpenArea(row.area)} />;
+        onFocus={() => setActive(index)} onClick={() => onOpenArea(row.area)} />,
+      // The jar sits on the counter, so it follows the Front desk for the arrow keys.
+      row.area === "front_desk" && jar && <button key="jar" type="button" className="shop-hit" style={boxStyle(JAR.hit)}
+        aria-label={jar.label} title={jar.label} tabIndex={-1} onClick={onOpenTokens} />];
     })}
   </div>;
 }
