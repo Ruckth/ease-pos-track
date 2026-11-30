@@ -12,16 +12,18 @@ export type RoomDetailProps = {
   itemAction?: (row: RoomItem) => ReactNode;
   /** Extra content after the list, such as "Stand here" or "View in store". */
   children?: ReactNode;
+  /** Focus on close when the opener has gone, such as the store's Show me. */
+  returnFocus?: () => HTMLElement | null;
 };
 
 /** A side panel on wide screens and full screen at 390 px. */
-export function RoomDetailSheet({ open, onOpenChange, detail, tier, itemAction, children }: RoomDetailProps) {
+export function RoomDetailSheet({ open, onOpenChange, detail, tier, itemAction, children, returnFocus }: RoomDetailProps) {
   const { copy, language } = useShopCopy();
   const status = detail.open
     ? detail.opening && copy.openedBy(shortDate(language, detail.opening.at), detail.opening.ticketRef)
     : detail.opensAt <= 1 ? copy.lockedFirst : copy.lockedLevel(detail.opensAt, detail.expToGo, detail.ticketsToGo);
   const note = copy.areaNotes[detail.area];
-  return <Dialog open={open} onOpenChange={onOpenChange} placement="side" title={copy.areas[detail.area]} description={areaStatus(copy, detail, tier)}>
+  return <Dialog open={open} onOpenChange={onOpenChange} placement="side" returnFocus={returnFocus} title={copy.areas[detail.area]} description={areaStatus(copy, detail, tier)}>
     <div className="flex flex-col gap-4">
       {(status || note) && <div className="space-y-1">
         {status && <p>{status}</p>}

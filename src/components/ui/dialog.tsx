@@ -12,6 +12,8 @@ type DialogProps = {
   keepMounted?: boolean;
   dismissible?: boolean;
   initialFocus?: () => HTMLElement | null;
+  /** Where focus goes on close when the opener has gone, for example after one dialog opened another. */
+  returnFocus?: () => HTMLElement | null;
   mobileFullScreen?: boolean;
   mobileWorkspace?: boolean;
   /** With placement "fullscreen": a full-height column on every screen size; children own their scrolling. */
@@ -24,7 +26,7 @@ type DialogProps = {
  * Closing returns focus to the opener when it is still mounted and visible
  * (for example a menu trigger); otherwise to the page's stable fallback.
  */
-function useReturnFocus(open: boolean) {
+function useReturnFocus(open: boolean, fallback?: () => HTMLElement | null) {
   const opener = React.useRef<HTMLElement | null>(null);
   const wasOpen = React.useRef(false);
   // Read before Base UI moves focus into the popup on this open transition.
@@ -36,13 +38,13 @@ function useReturnFocus(open: boolean) {
     const activeDialog = document.activeElement?.closest('[role="dialog"][data-open], [role="alertdialog"][data-open]');
     if (activeDialog && !activeDialog.contains(element)) return false;
     if (element?.isConnected && element.getClientRects().length) return element;
-    return document.querySelector<HTMLElement>("[data-dialog-return-focus]") ?? true;
-  }, []);
+    return fallback?.() ?? document.querySelector<HTMLElement>("[data-dialog-return-focus]") ?? true;
+  }, [fallback]);
 }
 
-export function Dialog({ open, onOpenChange, title, description, dismissible = true, keepMounted = false, mobileFullScreen = false, mobileWorkspace = false, workspace = false, placement = "center", initialFocus, children }: DialogProps) {
+export function Dialog({ open, onOpenChange, title, description, dismissible = true, keepMounted = false, mobileFullScreen = false, mobileWorkspace = false, workspace = false, placement = "center", initialFocus, returnFocus, children }: DialogProps) {
   const { t } = useI18n();
-  const finalFocus = useReturnFocus(open);
+  const finalFocus = useReturnFocus(open, returnFocus);
   const side = placement === "side";
   const [popup, setPopup] = React.useState<HTMLDivElement | null>(null);
   React.useEffect(() => {

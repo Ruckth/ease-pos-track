@@ -4,7 +4,7 @@ import { Coins, Gamepad2, ShoppingCart, type LucideIcon } from "lucide-react";
 import type { ShopProgress } from "../../../shared/shop-contracts";
 import { cn } from "@/lib/utils";
 import { areaStatus, useShopCopy } from "./shop-copy";
-import { boxStyle, CABINET_ACCENTS, clipStyle, JAR, pointStyle, SCENE, SIDEWALK_SPOTS, SPRITES, spriteStyle } from "./scene";
+import { boxStyle, CABINET_ACCENTS, clipStyle, HIT_MIN, JAR, pointStyle, SCENE, SIDEWALK_SPOTS, SPRITES, spriteStyle } from "./scene";
 import { SCENE_ART } from "./scene-art";
 import { areaStates, BAYS, storeTier, type AreaState, type MapArea } from "./shop-view";
 import { outArt } from "./store-view";
@@ -92,11 +92,11 @@ export function ShopScene({ progress, shownLevel, onOpenArea, onOpenTokens }: Sh
     </span>}
     {states.flatMap((row, index) => {
       const label = `${copy.areas[row.area]} · ${areaStatus(copy, row, tier)}`;
-      return [<button key={row.area} type="button" className="shop-hit" style={boxStyle(SCENE[row.area].hit)}
+      return [<button key={row.area} type="button" className="shop-hit" style={boxStyle(SCENE[row.area].hit, HIT_MIN)} data-area={row.area}
         aria-label={label} title={label} tabIndex={index === active ? 0 : -1}
         onFocus={() => setActive(index)} onClick={() => onOpenArea(row.area)} />,
       // The jar sits on the counter, so it follows the Front desk for the arrow keys.
-      row.area === "front_desk" && jar && <button key="jar" type="button" className="shop-hit" style={boxStyle(JAR.hit)}
+      row.area === "front_desk" && jar && <button key="jar" type="button" className="shop-hit" style={boxStyle(JAR.hit, HIT_MIN)}
         aria-label={jar.label} title={jar.label} tabIndex={-1} onClick={onOpenTokens} />];
     })}
   </div>;

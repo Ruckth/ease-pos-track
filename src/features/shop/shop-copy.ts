@@ -102,6 +102,8 @@ const en = {
   goesOn: (spot: string) => `Goes on: ${spot}`,
   price: (currency: Currency, amount: number) => currency === "bolts" ? `${count(amount)} Bolts` : tokenText(amount),
   buyFor: (price: string) => `Buy for ${price}`,
+  /** A card button's name: its visible text first (so voice control matches it), then the thing it is for. */
+  forItem: (action: string, name: string) => `${action} · ${name}`,
   need: (currency: Currency, n: number) => `Need ${count(n)} more ${currency === "bolts" ? "Bolts" : n === 1 ? "token" : "tokens"}`,
   arrives: (tier: Tier, level: number) => `Arrives with ${vehicle[tier]} at level ${level}`,
   arrivesSoon: (tier: Tier) => `Arriving soon with ${vehicle[tier]}`,
@@ -289,6 +291,7 @@ const th: typeof en = {
   goesOn: spot => `วางที่: ${spot}`,
   price: (currency, amount) => currency === "bolts" ? `${count(amount)} Bolts` : `${count(amount)} โทเค็น`,
   buyFor: price => `ซื้อ ${price}`,
+  forItem: (action, name) => `${action} · ${name}`,
   need: (currency, n) => `ขาดอีก ${count(n)} ${currency === "bolts" ? "Bolts" : "โทเค็น"}`,
   arrives: (tier, level) => `มากับ${th.tiers[tier]}ที่เลเวล ${level}`,
   arrivesSoon: tier => `กำลังมากับ${th.tiers[tier]}เร็วๆ นี้`,

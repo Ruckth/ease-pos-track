@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { levelForExp, nextLevelAt, LEVELS, unlockedAreas } from "../shared/shop-rules";
 import type { ShopProgress } from "../shared/shop-contracts";
-import { JAR, SCENE, SIDEWALK_SPOTS, type Box } from "../src/features/shop/scene";
+import { HIT_MIN, JAR, SCENE, SIDEWALK_SPOTS, type Box } from "../src/features/shop/scene";
 import {
   acknowledgeBanner, areaStates, chipState, characterId, currentBanner, levelPercent, MAP_AREAS, NEW_RUN, opensAt, parseCharacter,
   pendingMoments, roomDetail, storeTier,
@@ -171,13 +171,24 @@ const overlaps = (a: Box, b: Box) =>
  */
 const SCENE_WIDTHS = { "320 with scrollbar": 320 - 32 - 15, 360: 360 - 32, 390: 390 - 32, "390 with scrollbar": 390 - 32 - 15, 621: 621 - 32, 1280: 896 - 40 };
 
-/** A box as drawn: `.shop-hit` has a 44 px minimum, which grows a small button right and down. */
-function drawn(box: Box, width: number): Box {
-  const height = width * 720 / 1080;
-  return { ...box, right: Math.min(box.right, 100 - box.left - 44 / width * 100), bottom: Math.min(box.bottom, 100 - box.top - 44 / height * 100) };
+/** A box as positioned by `boxStyle` on a scene this wide: a floor raises its bottom, and its top leaves room for `min` px. */
+function placed(box: Box, width: number, min = 0): Box {
+  if (box.floor === undefined) return box;
+  const pct = (px: number) => px / (width * 720 / 1080) * 100;
+  return { ...box, top: Math.min(box.top, 100 - pct(box.floor + min)), bottom: Math.max(box.bottom, pct(box.floor)) };
 }
 
-test("no two scene buttons overlap at 390, 621 and 1280 px, and each is 44 px on a phone", () => {
+/** A button as drawn: `.shop-hit` has a 44 px minimum, which grows a small button right and down. */
+function drawn(box: Box, width: number): Box {
+  const height = width * 720 / 1080, at = placed(box, width, HIT_MIN);
+  return { ...at, right: Math.min(at.right, 100 - at.left - HIT_MIN / width * 100), bottom: Math.min(at.bottom, 100 - at.top - HIT_MIN / height * 100) };
+}
+
+// Buttons that only touch edges do not overlap; rounding in the percent maths must not count.
+const EPSILON = 1e-9;
+const separate = (a: Box, b: Box) => !overlaps({ ...a, top: a.top + EPSILON, left: a.left + EPSILON }, b);
+
+test("scene buttons are 44 px, inside the scene and apart at every scene width", () => {
   // The token jar on the Front desk counter is a button like the areas.
   const hits = [...Object.entries(SCENE).map(([area, place]) => [area, place.hit] as const), ["jar", JAR.hit] as const];
   const phone = SCENE_WIDTHS[390], phoneHeight = phone * 720 / 1080;
@@ -186,17 +197,32 @@ test("no two scene buttons overlap at 390, 621 and 1280 px, and each is 44 px on
     assert.ok((100 - hit.top - hit.bottom) * phoneHeight / 100 >= 44, `${area} is shorter than 44 px`);
   }
   for (const [viewport, width] of Object.entries(SCENE_WIDTHS)) {
+    const height = width * 720 / 1080;
+    for (const [area, hit] of hits) {
+      const box = drawn(hit, width);
+      // A clipped button keeps less than 44 px to tap.
+      for (const edge of ["top", "right", "bottom", "left"] as const) assert.ok(box[edge] >= -EPSILON, `${area} runs past the ${edge} of the scene at ${viewport} px`);
+      assert.ok((100 - box.top - box.bottom) * height / 100 >= HIT_MIN - EPSILON, `${area} is shorter than 44 px at ${viewport} px`);
+    }
     for (const [index, [a, boxA]] of hits.entries()) {
-      for (const [b, boxB] of hits.slice(index + 1)) assert.ok(!overlaps(drawn(boxA, width), drawn(boxB, width)), `${a} overlaps ${b} at ${viewport} px`);
+      for (const [b, boxB] of hits.slice(index + 1)) assert.ok(separate(drawn(boxA, width), drawn(boxB, width)), `${a} overlaps ${b} at ${viewport} px`);
     }
   }
 });
 
+test("on a wide scene the floors change nothing", () => {
+  const boxes = [...[...Object.values(SCENE).map(place => place.hit), JAR.hit].map(hit => [hit, HIT_MIN] as const), [JAR.art, 0] as const];
+  for (const [box, min] of boxes) for (const width of [SCENE_WIDTHS[390], SCENE_WIDTHS[1280]]) assert.deepEqual(placed(box, width, min), box);
+});
+
 test("the token jar and its count sit inside the jar's button, inside the Front desk bay", () => {
-  const { hit, art } = JAR, bay = SCENE.front_desk.clip!;
-  assert.ok(hit.left >= bay.left && hit.right >= bay.right && hit.top >= bay.top && hit.bottom >= bay.bottom);
-  // The art box clips the jar and its count (overflow hidden), so it bounds both.
-  assert.ok(art.left >= hit.left && art.right >= hit.right && art.top >= hit.top && art.bottom >= hit.bottom);
+  const bay = SCENE.front_desk.clip!;
+  assert.ok(JAR.hit.left >= bay.left && JAR.hit.right >= bay.right && JAR.hit.top >= bay.top && JAR.hit.bottom >= bay.bottom);
+  for (const width of Object.values(SCENE_WIDTHS)) {
+    // The art box clips the jar and its count (overflow hidden), so it bounds both.
+    const hit = drawn(JAR.hit, width), art = placed(JAR.art, width);
+    assert.ok(art.left >= hit.left && art.right >= hit.right && art.top >= hit.top && art.bottom >= hit.bottom - EPSILON, `jar art leaves its button at ${width} px`);
+  }
 });
 
 test("the token jar covers neither person at the counter", () => {

@@ -3,9 +3,17 @@ import type { MapArea } from "./shop-view";
 
 // The paintings themselves are in scene-art.ts, so this table loads in unit tests.
 
-/** Percent insets from each edge of the scene. */
-export type Box = { top: number; right: number; bottom: number; left: number };
-export type Point = { top: number; left?: number; right?: number };
+/**
+ * Percent insets from each edge of the scene. `floor` is the height in px of the buttons stacked
+ * below the box: on a scene too short for them its bottom rises to make room, and a button's top
+ * rises with it, so every 44 px button still fits inside the scene.
+ */
+export type Box = { top: number; right: number; bottom: number; left: number; floor?: number };
+/** `max` is a width in percent: a longer tag wraps so it stays over its own button. */
+export type Point = { top: number; left?: number; right?: number; max?: number };
+
+/** The `.shop-hit` minimum width and height. */
+export const HIT_MIN = 44;
 
 export type ScenePlace = {
   /** The button hit area. Small areas get a 44 px minimum in CSS. */
@@ -19,22 +27,25 @@ export type ScenePlace = {
 /** A bay: the shutter and furnished clip cover the painted bay; the button may be narrower. */
 const bay = (left: number, right: number, hit: Partial<Box> = {}): ScenePlace => {
   const box = { top: 31, bottom: 19.5, left, right };
-  return { hit: { ...box, ...hit }, clip: box, tag: { top: 33.5, left: left + 1.3 } };
+  return { hit: { ...box, floor: HIT_MIN, ...hit }, clip: box, tag: { top: 33.5, left: left + 1.3 } };
 };
 
 /**
  * Positions measured on paintings 16 and 18. Hit areas never overlap, and each is at least
  * 44 px on a 390 px phone. Down to a 320 px phone with a scrollbar (a 273 px scene) the Arcade
- * takes the CSS minimum width, and the jar starts right of it; its 24.5% height is 44 px there.
+ * takes the CSS minimum width, and the jar starts right of it. Below a 338 px scene the 19.5% bottom
+ * row is under 44 px, so the street and sidewalk rise to 44 px and the buttons above them rise by
+ * their floors (the Front desk stacks over the jar), instead of growing past the scene's edge.
  */
 export const SCENE: Record<MapArea, ScenePlace> = {
-  street: { hit: { top: 80.5, right: 0, bottom: 0, left: 78 }, tag: { top: 87, right: 2.5 } },
-  arcade: { hit: { top: 56, right: 87.4, bottom: 19.5, left: 0 }, tag: { top: 71, left: 1.5 } },
+  street: { hit: { top: 80.5, right: 0, bottom: 0, left: 78, floor: 0 }, tag: { top: 87, right: 2.5 } },
+  // As wide as the jar allows, so the "Arcade · later" tag sits over the Arcade's own button.
+  arcade: { hit: { top: 56, right: 84.4, bottom: 19.5, left: 0, floor: HIT_MIN }, tag: { top: 71, left: 1.5, max: 13.9 } },
   // Stack the Front desk and jar targets so both stay 44 px wide on narrow scenes.
-  front_desk: bay(10.3, 62.6, { bottom: 44.5 }),
+  front_desk: bay(10.3, 62.6, { bottom: 44.5, floor: 2 * HIT_MIN }),
   workbench: bay(37.4, 27.4),
   parts_room: bay(72.6, 6.3),
-  sidewalk: { hit: { top: 80.5, right: 22, bottom: 0, left: 0 } },
+  sidewalk: { hit: { top: 80.5, right: 22, bottom: 0, left: 0, floor: 0 } },
   rooftop: { hit: { top: 2, right: 2, bottom: 76, left: 2 }, tag: { top: 9.5, left: 40 } },
 };
 
@@ -49,8 +60,8 @@ export const SIDEWALK_SPOTS: readonly Box[] = [18, 41, 64].map(left => ({ top: 8
  */
 export const JAR: { hit: Box; art: Box } = {
   // 16.2% clears the Arcade's 44 px minimum on a 320 px phone with a scrollbar (273 px scene).
-  hit: { top: 55.5, right: 62.6, bottom: 19.5, left: 16.2 },
-  art: { top: 68, right: 73.3, bottom: 20.1, left: 16.2 },
+  hit: { top: 55.5, right: 62.6, bottom: 19.5, left: 16.2, floor: HIT_MIN },
+  art: { top: 68, right: 73.3, bottom: 20.1, left: 16.2, floor: HIT_MIN },
 };
 
 /** Stand-in colours for cabinet things that are out, drawn on the cabinet's tag until their sprites ship. */
@@ -75,9 +86,13 @@ export function spriteStyle({ src, x, y, w, h }: Sprite): CSSProperties {
   };
 }
 
-export const boxStyle = ({ top, right, bottom, left }: Box): CSSProperties =>
-  ({ top: `${top}%`, right: `${right}%`, bottom: `${bottom}%`, left: `${left}%` });
-export const pointStyle = ({ top, left, right }: Point): CSSProperties =>
-  ({ top: `${top}%`, left: left === undefined ? undefined : `${left}%`, right: right === undefined ? undefined : `${right}%` });
+/** `min` is the box's own minimum height in px (44 for a button), kept clear of its floor. */
+export const boxStyle = ({ top, right, bottom, left, floor }: Box, min = 0): CSSProperties => floor === undefined
+  ? { top: `${top}%`, right: `${right}%`, bottom: `${bottom}%`, left: `${left}%` }
+  : { top: `min(${top}%, calc(100% - ${floor + min}px))`, right: `${right}%`, bottom: `max(${bottom}%, ${floor}px)`, left: `${left}%` };
+export const pointStyle = ({ top, left, right, max }: Point): CSSProperties => ({
+  top: `${top}%`, left: left === undefined ? undefined : `${left}%`, right: right === undefined ? undefined : `${right}%`,
+  ...max !== undefined && { maxWidth: `${max}%`, whiteSpace: "normal" },
+});
 export const clipStyle = ({ top, right, bottom, left }: Box): CSSProperties =>
   ({ clipPath: `inset(${top}% ${right}% ${bottom}% ${left}%)` });
