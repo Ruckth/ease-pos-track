@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { BOLTS_PER_TOKEN, RATE_VERSION, type CatalogueItem } from "../../../shared/shop-rules";
@@ -24,6 +24,8 @@ export function TokenTab({ bolts, cards, exchange, onBuy, onShow }: {
   const swap = swapState(bolts, Number(draft));
   const set = (tokens: number) => setDraft(String(clampSwap(tokens)));
   const [confirming, setConfirming] = useState(false);
+  const count = useRef<HTMLInputElement>(null);
+  const swapButton = useRef<HTMLButtonElement>(null);
   const request = useConfirmRequest();
   const confirm = async () => {
     const { tokens } = swap;
@@ -41,7 +43,7 @@ export function TokenTab({ bolts, cards, exchange, onBuy, onShow }: {
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" size="icon-touch" variant="outline" aria-label={copy.fewer} disabled={swap.tokens <= 1} onClick={() => set(swap.tokens - 1)}><Minus aria-hidden /></Button>
           <label htmlFor="shop-token-count" className="sr-only">{copy.tokensToGet}</label>
-          <input id="shop-token-count" type="number" inputMode="numeric" min={1} max={MAX_SWAP} step={1} value={draft}
+          <input ref={count} id="shop-token-count" type="number" inputMode="numeric" min={1} max={MAX_SWAP} step={1} value={draft}
             onChange={event => setDraft(event.target.value)} onBlur={() => set(swap.tokens)}
             className="h-11 w-20 rounded-md border bg-field px-2 text-center font-mono tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
           <Button type="button" size="icon-touch" variant="outline" aria-label={copy.more} disabled={swap.tokens >= MAX_SWAP} onClick={() => set(swap.tokens + 1)}><Plus aria-hidden /></Button>
@@ -52,7 +54,7 @@ export function TokenTab({ bolts, cards, exchange, onBuy, onShow }: {
           </div>
         </div>
         {!swap.canAny && <p className="text-sm text-muted-foreground">{copy.needFirstToken(BOLTS_PER_TOKEN)}</p>}
-        <Button type="button" size="touch" className="self-start" disabled={!swap.canSwap} onClick={() => { request.clear(); setConfirming(true); }}>
+        <Button ref={swapButton} type="button" size="touch" className="self-start" disabled={!swap.canSwap} onClick={() => { request.clear(); setConfirming(true); }}>
           {swap.canSwap ? copy.swapFor(swap.cost, swap.tokens) : copy.need("bolts", swap.need)}
         </Button>
       </div>
@@ -64,7 +66,9 @@ export function TokenTab({ bolts, cards, exchange, onBuy, onShow }: {
       </ul>
     </section>
     <AlertDialog open={confirming} onOpenChange={setConfirming} title={copy.confirmSwap(swap.cost, swap.tokens)} description={copy.noSwapBack}
-      confirmLabel={request.failure ? copy.tryAgain : copy.swap} onConfirm={() => void confirm()} keepOpen busy={request.busy} confirmVariant="default">
+      confirmLabel={request.failure ? copy.tryAgain : copy.swap} onConfirm={() => void confirm()} keepOpen busy={request.busy} confirmVariant="default"
+      // A swap can leave too few Bolts for the same amount, which disables the Swap button.
+      finalFocus={() => swapButton.current?.disabled === false ? swapButton.current : count.current}>
       <FailureNote failure={request.failure} />
     </AlertDialog>
   </div>;

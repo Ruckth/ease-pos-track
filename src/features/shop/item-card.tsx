@@ -19,7 +19,7 @@ export function ItemCard({ card: { item, state }, onBuy, onShow }: {
   const price = copy.price(item.price.currency, item.price.amount);
   const silhouette = state.kind === "tier_locked";
   const home = state.kind === "buy" || state.kind === "short" ? state.home : null;
-  return <li className={cn("flex gap-3 rounded-xl border p-3", silhouette && "border-dashed")}>
+  return <li data-shop-item={item.itemId} className={cn("flex gap-3 rounded-xl border p-3", silhouette && "border-dashed")}>
     <span aria-hidden className={cn("flex size-12 shrink-0 items-center justify-center rounded-lg bg-[#17142e]", silhouette ? "text-[#47426b]" : "text-[#ffb454]")}>
       <Icon className="size-6" />
     </span>

@@ -85,7 +85,9 @@ export function StoreDialog({ tab, onTabChange, onClose, progress, actions, onSh
     <AlertDialog open={confirm?.open ?? false} onOpenChange={open => { if (!open && confirm) setConfirm({ ...confirm, open: false }); }}
       title={confirm && price ? copy.confirmBuy(copy.itemName(confirm.item.itemId), price) : ""}
       description={confirm ? placement(copy, confirm.item, progress) : ""}
-      confirmLabel={request.failure ? copy.tryAgain : copy.buy} onConfirm={() => void buy()} keepOpen busy={request.busy} confirmVariant="default">
+      confirmLabel={request.failure ? copy.tryAgain : copy.buy} onConfirm={() => void buy()} keepOpen busy={request.busy} confirmVariant="default"
+      // After a purchase the Buy button is gone, so focus the card's own button (Show me, or Buy after Cancel).
+      finalFocus={() => confirm && document.querySelector<HTMLElement>(`[data-shop-item="${confirm.item.itemId}"] button:not(:disabled)`)}>
       {confirm?.item.kind === "helper" && <p className="mt-2 text-sm">{copy.helperNote}</p>}
       <FailureNote failure={request.failure} />
     </AlertDialog>
