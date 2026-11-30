@@ -14,8 +14,8 @@ export function ShopChip({ onOpen }: { onOpen: () => void }) {
   return progress ? <LevelChip progress={progress} onOpen={onOpen} /> : null;
 }
 
-/** The /staff/shop route: a full-screen dialog over the mounted workspace. */
-export function ShopDialog({ onClose, onCreateTicket }: { onClose: () => void; onCreateTicket: () => void }) {
+/** The /staff/shop route: a full-screen dialog over the mounted workspace. Without `onCreateTicket` only "Go to Tickets" shows. */
+export function ShopDialog({ onClose, onCreateTicket }: { onClose: () => void; onCreateTicket?: () => void }) {
   const progress = useShopProgress();
   const actions = useShopActions();
   const { copy } = useShopCopy();

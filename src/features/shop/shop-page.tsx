@@ -15,8 +15,8 @@ export type ShopPageProps = {
   progress: ShopProgress;
   onSetCharacter: (characterId: string) => Promise<unknown>;
   onMarkSeen: (level: number) => Promise<unknown>;
-  /** Closes the shop and opens the Ticket composer. */
-  onCreateTicket: () => void;
+  /** Closes the shop and opens the Ticket composer. Absent when no Project can take a new Ticket. */
+  onCreateTicket?: () => void;
   /** Closes the shop. */
   onGoToTickets: () => void;
   /** The Store button, placed in the top bar before Character. */
@@ -108,8 +108,8 @@ export function ShopPage({ progress, onSetCharacter, onMarkSeen, onCreateTicket,
       <h2 id="shop-closed" className="text-lg font-semibold">{copy.closedHeading}</h2>
       <p>{copy.closedBody}</p>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" size="touch" onClick={onCreateTicket}>{copy.createTicket}</Button>
-        <Button type="button" size="touch" variant="outline" onClick={onGoToTickets}>{copy.goToTickets}</Button>
+        {onCreateTicket && <Button type="button" size="touch" onClick={onCreateTicket}>{copy.createTicket}</Button>}
+        <Button type="button" size="touch" variant={onCreateTicket ? "outline" : "default"} onClick={onGoToTickets}>{copy.goToTickets}</Button>
       </div>
       <p className="text-sm text-muted-foreground">{copy.private}</p>
     </section>}

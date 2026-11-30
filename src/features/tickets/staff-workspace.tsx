@@ -75,6 +75,8 @@ export function StaffWorkspace({ viewer, onLogout, t3Settings = false, onT3Setti
   const { projects, current: project, select: selectProject } = useCurrentProject(nav.project, nav.selectProject);
   // Saved searches never outlive the signed-in session that made them.
   const composer = useComposer(project, async () => { clearSavedSearches(); await onLogout(); });
+  // New Ticket shows only when the composer can open: a current Project or a kept draft.
+  const canCompose = Boolean(project || composer.owner);
   const composerLabel = composer.foreignDraft
     ? (language === "th" ? "ทำฉบับร่างต่อ" : "Continue draft")
     : t(composer.hasDraft ? "resumeTicket" : "newTicket");
@@ -279,7 +281,7 @@ export function StaffWorkspace({ viewer, onLogout, t3Settings = false, onT3Setti
           }} />
         </div>}
         searchQuery={searchInput} searchRestore={searchRestore}
-        newTicket={(project || composer.owner) && <>
+        newTicket={canCompose && <>
           <Button type="button" className="min-h-11 min-w-11 px-2.5 sm:px-3" aria-describedby={composer.hasDraft && !composer.open ? "staff-draft-project" : undefined} aria-expanded={composer.open}
             aria-label={composerLabel} title={composerLabel} onClick={composer.show}>
             <Plus aria-hidden /><span className={composer.foreignDraft ? undefined : "max-sm:sr-only"}>{composerLabel}</span>
@@ -376,7 +378,7 @@ export function StaffWorkspace({ viewer, onLogout, t3Settings = false, onT3Setti
     {t3Settings && <Dialog open onOpenChange={() => onT3Settings?.(false)} title={t("connectT3")}>
       <Suspense fallback={toolLoading}><ConnectT3Code key={viewer.staffId} requestProof={requestT3Proof} /></Suspense>
     </Dialog>}
-    {shop && <ShopDialog onClose={() => onShop?.(false)} onCreateTicket={() => { onShop?.(false); composer.show(); }} />}
+    {shop && <ShopDialog onClose={() => onShop?.(false)} onCreateTicket={canCompose ? () => { onShop?.(false); composer.show(); } : undefined} />}
     {legacyToolsEnabled && <Dialog open={nav.health} onOpenChange={nav.setHealth} title={t("healthTitle")} description={t("healthDescription")}>
       {nav.health && <Suspense fallback={toolLoading}><StaffHealth /></Suspense>}
     </Dialog>}
