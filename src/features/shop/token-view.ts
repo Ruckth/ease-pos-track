@@ -28,3 +28,8 @@ export function swapState(bolts: number, tokens: number): SwapState {
 export function jarStage(tokens: number): 0 | 1 | 2 | 3 {
   return tokens >= 30 ? 3 : tokens >= 10 ? 2 : tokens >= 1 ? 1 : 0;
 }
+
+/** How full the stand-in jar is drawn, in percent, until the jar paintings ship. */
+export function jarFill(tokens: number) {
+  return [0, 30, 60, 90][jarStage(tokens)];
+}

@@ -165,25 +165,37 @@ test("Skip all saves the newest level, and the last banner ends the run", () => 
 const overlaps = (a: Box, b: Box) =>
   a.left < 100 - b.right && b.left < 100 - a.right && a.top < 100 - b.bottom && b.top < 100 - a.bottom;
 
-test("no two scene buttons overlap, and each is 44 px on a 390 px phone", () => {
-  // The scene is 390 px minus the dialog's 16 px padding on each side, at 3:2.
-  const width = 390 - 32, height = width * 720 / 1080;
-  const hits = Object.entries(SCENE).map(([area, place]) => [area, place.hit] as const);
+/**
+ * The scene's width in the shop dialog: 16 px padding a side on phones (20 px from 640 px), and
+ * at most 896 px with padding on a desktop. The scene is 3:2.
+ */
+const SCENE_WIDTHS = { 390: 390 - 32, 621: 621 - 32, 1280: 896 - 40 };
+
+/** A box as drawn: `.shop-hit` has a 44 px minimum, which grows a small button right and down. */
+function drawn(box: Box, width: number): Box {
+  const height = width * 720 / 1080;
+  return { ...box, right: Math.min(box.right, 100 - box.left - 44 / width * 100), bottom: Math.min(box.bottom, 100 - box.top - 44 / height * 100) };
+}
+
+test("no two scene buttons overlap at 390, 621 and 1280 px, and each is 44 px on a phone", () => {
+  // The token jar on the Front desk counter is a button like the areas.
+  const hits = [...Object.entries(SCENE).map(([area, place]) => [area, place.hit] as const), ["jar", JAR.hit] as const];
+  const phone = SCENE_WIDTHS[390], phoneHeight = phone * 720 / 1080;
   for (const [area, hit] of hits) {
-    assert.ok((100 - hit.left - hit.right) * width / 100 >= 44, `${area} is narrower than 44 px`);
-    assert.ok((100 - hit.top - hit.bottom) * height / 100 >= 44, `${area} is shorter than 44 px`);
+    assert.ok((100 - hit.left - hit.right) * phone / 100 >= 44, `${area} is narrower than 44 px`);
+    assert.ok((100 - hit.top - hit.bottom) * phoneHeight / 100 >= 44, `${area} is shorter than 44 px`);
   }
-  for (const [index, [a, boxA]] of hits.entries()) {
-    for (const [b, boxB] of hits.slice(index + 1)) assert.ok(!overlaps(boxA, boxB), `${a} overlaps ${b}`);
+  for (const [viewport, width] of Object.entries(SCENE_WIDTHS)) {
+    for (const [index, [a, boxA]] of hits.entries()) {
+      for (const [b, boxB] of hits.slice(index + 1)) assert.ok(!overlaps(drawn(boxA, width), drawn(boxB, width)), `${a} overlaps ${b} at ${viewport} px`);
+    }
   }
 });
 
-test("the token jar is a 44 px button inside the Front desk and no other area", () => {
-  const width = 390 - 32, height = width * 720 / 1080;
-  const { hit } = JAR, desk = SCENE.front_desk.hit;
-  assert.ok((100 - hit.left - hit.right) * width / 100 >= 44 && (100 - hit.top - hit.bottom) * height / 100 >= 44);
-  assert.ok(hit.left >= desk.left && hit.right >= desk.right && hit.top >= desk.top && hit.bottom >= desk.bottom);
-  for (const [area, place] of Object.entries(SCENE)) if (area !== "front_desk") assert.ok(!overlaps(hit, place.hit), `jar overlaps ${area}`);
+test("the token jar and its count sit inside the Front desk bay", () => {
+  // The count is drawn inside the jar's button (overflow hidden), so the button bounds it.
+  const { hit } = JAR, bay = SCENE.front_desk.clip!;
+  assert.ok(hit.left >= bay.left && hit.right >= bay.right && hit.top >= bay.top && hit.bottom >= bay.bottom);
 });
 
 test("every sidewalk spot sits inside the sidewalk button and no other", () => {

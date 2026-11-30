@@ -16,10 +16,10 @@ export type ScenePlace = {
   clip?: Box;
 };
 
-/** A bay: the shutter and furnished clip cover the painted bay; the button may start further right. */
-const bay = (left: number, right: number, hitLeft = left): ScenePlace => {
+/** A bay: the shutter and furnished clip cover the painted bay; the button may be narrower. */
+const bay = (left: number, right: number, hit: Partial<Pick<Box, "left" | "right">> = {}): ScenePlace => {
   const box = { top: 31, bottom: 19.5, left, right };
-  return { hit: { ...box, left: hitLeft }, clip: box, tag: { top: 33.5, left: left + 1.3 } };
+  return { hit: { ...box, ...hit }, clip: box, tag: { top: 33.5, left: left + 1.3 } };
 };
 
 /**
@@ -28,8 +28,9 @@ const bay = (left: number, right: number, hitLeft = left): ScenePlace => {
  */
 export const SCENE: Record<MapArea, ScenePlace> = {
   street: { hit: { top: 80.5, right: 0, bottom: 0, left: 78 }, tag: { top: 87, right: 2.5 } },
-  arcade: { hit: { top: 60, right: 87, bottom: 19.5, left: 0 }, tag: { top: 71, left: 1.5 } },
-  front_desk: bay(10.3, 62.6, 13),
+  arcade: { hit: { top: 60, right: 87.4, bottom: 19.5, left: 0 }, tag: { top: 71, left: 1.5 } },
+  // The right end of the counter belongs to the token jar (JAR).
+  front_desk: bay(10.3, 62.6, { left: 12.6, right: 75 }),
   workbench: bay(37.4, 27.4),
   parts_room: bay(72.6, 6.3),
   sidewalk: { hit: { top: 80.5, right: 22, bottom: 0, left: 0 } },
@@ -40,10 +41,16 @@ export const SCENE: Record<MapArea, ScenePlace> = {
 export const SIDEWALK_SPOTS: readonly Box[] = [18, 41, 64].map(left => ({ top: 82.5, bottom: 13, left, right: 100 - left - 7 }));
 
 /**
- * The token jar on the Front desk counter. It opens the Arcade tokens tab. Its button sits
- * inside the Front desk's (and in front of it), at least 44 px on a 390 px phone.
+ * The token jar on the right end of the Front desk counter. It opens the Arcade tokens tab.
+ * Its button fills the bay beside the Front desk's, overlapping no other, and its count is drawn
+ * inside the button, so neither can spill onto another area.
  */
-export const JAR: Required<Pick<ScenePlace, "hit" | "tag">> = { hit: { top: 50, right: 63, bottom: 31.5, left: 24.5 }, tag: { top: 57, left: 25.5 } };
+export const JAR: Pick<ScenePlace, "hit"> = { hit: { top: 50, right: 62.6, bottom: 19.5, left: 25 } };
+
+/** Stand-in colours for cabinet things that are out, drawn on the cabinet's tag until their sprites ship. */
+export const CABINET_ACCENTS: Record<string, string> = {
+  "cabinet-paint-sunset": "#ff7a59", "marquee-light": "#ffe2a6", "high-score-board": "#5fd4b0",
+};
 
 /**
  * Real art drops in here: one entry per sprite, in 1536x1024 painting pixels.

@@ -8,16 +8,19 @@ import { cn } from "@/lib/utils";
 import { ItemCard } from "./item-card";
 import { useShopCopy } from "./shop-copy";
 import { FailureNote, useConfirmRequest } from "./store-request";
-import type { StoreActions, StoreCard } from "./store-view";
+import type { StoreActions, StoreCard, StoreFailure } from "./store-view";
 import { clampSwap, MAX_SWAP, QUICK_PICKS, swapState } from "./token-view";
 
 /** Swap Bolts for Arcade tokens (one way), then the three cabinet things priced in tokens. */
-export function TokenTab({ bolts, cards, exchange, onBuy, onShow }: {
+export function TokenTab({ bolts, cards, locked, exchange, onBuy, onShow, onFailure }: {
   bolts: number;
   cards: StoreCard[];
+  /** The catalogue or the rate is newer on the server: nothing can be swapped or bought until a reload. */
+  locked: boolean;
   exchange: StoreActions["exchangeTokens"];
   onBuy: (item: CatalogueItem) => void;
   onShow: (item: CatalogueItem) => void;
+  onFailure: (failure: StoreFailure) => void;
 }) {
   const { copy } = useShopCopy();
   const [draft, setDraft] = useState("1");
@@ -26,7 +29,7 @@ export function TokenTab({ bolts, cards, exchange, onBuy, onShow }: {
   const [confirming, setConfirming] = useState(false);
   const count = useRef<HTMLInputElement>(null);
   const swapButton = useRef<HTMLButtonElement>(null);
-  const request = useConfirmRequest();
+  const request = useConfirmRequest(onFailure);
   const confirm = async () => {
     const { tokens } = swap;
     const receipt = await request.run(`tokens:${tokens}`, requestId => exchange({ requestId, tokens, expectedRateVersion: RATE_VERSION }));
@@ -54,7 +57,7 @@ export function TokenTab({ bolts, cards, exchange, onBuy, onShow }: {
           </div>
         </div>
         {!swap.canAny && <p className="text-sm text-muted-foreground">{copy.needFirstToken(BOLTS_PER_TOKEN)}</p>}
-        <Button ref={swapButton} type="button" size="touch" className="self-start" disabled={!swap.canSwap} onClick={() => { request.clear(); setConfirming(true); }}>
+        <Button ref={swapButton} type="button" size="touch" className="self-start" disabled={!swap.canSwap || locked} onClick={() => { request.clear(); setConfirming(true); }}>
           {swap.canSwap ? copy.swapFor(swap.cost, swap.tokens) : copy.need("bolts", swap.need)}
         </Button>
       </div>
@@ -62,11 +65,11 @@ export function TokenTab({ bolts, cards, exchange, onBuy, onShow }: {
     <section aria-labelledby="shop-cabinet" className="flex flex-col gap-2">
       <h3 id="shop-cabinet" className="text-sm font-semibold">{copy.cabinetThings}</h3>
       <ul className="grid gap-3 sm:grid-cols-2">
-        {cards.map(card => <ItemCard key={card.item.itemId} card={card} onBuy={onBuy} onShow={onShow} />)}
+        {cards.map(card => <ItemCard key={card.item.itemId} card={card} locked={locked} onBuy={onBuy} onShow={onShow} />)}
       </ul>
     </section>
     <AlertDialog open={confirming} onOpenChange={setConfirming} title={copy.confirmSwap(swap.cost, swap.tokens)} description={copy.noSwapBack}
-      confirmLabel={request.failure ? copy.tryAgain : copy.swap} onConfirm={() => void confirm()} keepOpen busy={request.busy} confirmVariant="default"
+      confirmLabel={request.failure ? copy.tryAgain : copy.swap} onConfirm={() => void confirm()} keepOpen busy={request.busy} confirmDisabled={locked} confirmVariant="default"
       // A swap can leave too few Bolts for the same amount, which disables the Swap button.
       finalFocus={() => swapButton.current?.disabled === false ? swapButton.current : count.current}>
       <FailureNote failure={request.failure} />

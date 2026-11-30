@@ -77,7 +77,8 @@ const en = {
   owned: "Owned",
   isOut: "Out",
   putAway: "Put away",
-  outSwitch: (name: string) => `Put ${name} out`,
+  /** The switch's name: its visible word first, then the thing. */
+  outSwitch: (state: string, name: string) => `${state}: ${name}`,
   outfit: "Outfit",
   viewInStore: "View in store",
   // Store
@@ -147,7 +148,8 @@ const en = {
   swapped: (tokens: number) => `You got ${tokenText(tokens)}. They're in the jar on your Front desk.`,
   needFirstToken: (bolts: number) => `You need at least ${count(bolts)} Bolts to get a token.`,
   cabinetThings: "For the cabinet",
-  jarTag: (tokens: number) => `Token jar · ${count(tokens)}`,
+  /** Just the count fits on the jar; its name says the rest. */
+  jarTag: (tokens: number) => count(tokens),
   jar: (tokens: number) => `Token jar, ${tokenText(tokens)}. Open Arcade tokens.`,
   // Character picker
   pickerTitle: "Pick your shopkeeper",
@@ -262,7 +264,7 @@ const th: typeof en = {
   owned: "มีแล้ว",
   isOut: "วางอยู่",
   putAway: "เก็บไว้",
-  outSwitch: name => `วาง${name}ออกมา`,
+  outSwitch: (state, name) => `${state}: ${name}`,
   outfit: "ชุด",
   viewInStore: "ดูใน Lamp Post Supply",
   store: "ร้านค้า",
@@ -330,7 +332,7 @@ const th: typeof en = {
   swapped: tokens => `ได้ ${count(tokens)} โทเค็นแล้ว อยู่ในโหลบนหน้าร้านของคุณ`,
   needFirstToken: bolts => `ต้องมีอย่างน้อย ${count(bolts)} Bolts จึงจะแลกได้หนึ่งโทเค็น`,
   cabinetThings: "ของสำหรับตู้เกม",
-  jarTag: tokens => `โหลโทเค็น · ${count(tokens)}`,
+  jarTag: tokens => count(tokens),
   jar: tokens => `โหลโทเค็น มี ${count(tokens)} โทเค็น เปิดหน้าโทเค็นตู้เกม`,
   pickerTitle: "เลือกเจ้าของร้านของคุณ",
   look: "รูปลักษณ์",

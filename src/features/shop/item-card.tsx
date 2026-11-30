@@ -9,8 +9,10 @@ import type { StoreCard } from "./store-view";
 const KIND_ICON: Record<ItemKind, LucideIcon> = { furniture: Armchair, decoration: Sparkles, outfit: Shirt, helper: UserRound, arcade: Gamepad2 };
 
 /** One thing at Lamp Post Supply. Later tiers show as dark silhouettes with their name and price. */
-export function ItemCard({ card: { item, state }, onBuy, onShow }: {
+export function ItemCard({ card: { item, state }, locked = false, onBuy, onShow }: {
   card: StoreCard;
+  /** The store needs a reload, so Buy stays disabled. */
+  locked?: boolean;
   onBuy: (item: CatalogueItem) => void;
   onShow: (item: CatalogueItem) => void;
 }) {
@@ -31,7 +33,7 @@ export function ItemCard({ card: { item, state }, onBuy, onShow }: {
       {item.kind === "helper" && <p className="text-xs">{copy.helperNote}</p>}
       {home?.kind === "area" && !home.open && <p className="text-xs text-muted-foreground">{copy.waitsIn(copy.areas[home.area], home.opensAt)}</p>}
       <div className="mt-1 flex flex-wrap items-center gap-x-3">
-        {state.kind === "buy" && <Button type="button" size="touch" onClick={() => onBuy(item)}>{copy.buyFor(price)}</Button>}
+        {state.kind === "buy" && <Button type="button" size="touch" disabled={locked} onClick={() => onBuy(item)}>{copy.buyFor(price)}</Button>}
         {state.kind === "short" && <Button type="button" size="touch" variant="outline" disabled>{copy.need(item.price.currency, state.need)}</Button>}
         {state.kind === "tier_locked" && <p className="text-sm">
           <span className="font-mono tabular-nums">{price}</span> · {state.soon ? copy.arrivesSoon(state.tier) : copy.arrives(state.tier, state.level)}

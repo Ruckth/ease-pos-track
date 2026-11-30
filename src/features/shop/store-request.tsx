@@ -1,32 +1,27 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useShopCopy } from "./shop-copy";
-import { attemptFor, failureText, storeFailure, type Attempt, type StoreFailure } from "./store-view";
+import { failureText, newRequestId, requestBook, sendConfirmed, type StoreFailure } from "./store-view";
+
+/** One book for the page, so pending request IDs outlive the tabs and dialogs that made them. */
+const pending = requestBook(() => window.sessionStorage, newRequestId);
 
 /**
- * Runs a confirmed purchase or swap. The request ID is made when Confirm is first pressed and
- * reused while the same intent is retried, so a lost response can never charge twice.
+ * Runs a confirmed purchase or swap. Its request ID comes from the shared book when Confirm is
+ * pressed, so every retry of the same intent reuses it and a lost answer can never charge twice.
  */
-export function useConfirmRequest() {
-  const attempt = useRef<Attempt | null>(null);
+export function useConfirmRequest(onFailure?: (failure: StoreFailure) => void) {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<StoreFailure | null>(null);
-  const run = async <T,>(key: string, send: (requestId: string) => Promise<T>): Promise<T | undefined> => {
-    const current = attempt.current = attemptFor(attempt.current, key, () => crypto.randomUUID());
+  const run = async <T,>(intent: string, send: (requestId: string) => Promise<T>): Promise<T | undefined> => {
     setBusy(true);
     setFailure(null);
-    try {
-      const result = await send(current.requestId);
-      attempt.current = null;
-      return result;
-    } catch (error) {
-      const next = storeFailure(error);
-      if (!next.keepRequest) attempt.current = null;
-      setFailure(next);
-      return undefined;
-    } finally {
-      setBusy(false);
-    }
+    const answer = await sendConfirmed(pending, intent, send);
+    setBusy(false);
+    if (answer.ok) return answer.value;
+    setFailure(answer.failure);
+    onFailure?.(answer.failure);
+    return undefined;
   };
   return { busy, failure, run, clear: () => setFailure(null) };
 }

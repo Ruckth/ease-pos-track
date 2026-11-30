@@ -4,11 +4,11 @@ import { Coins, Gamepad2, ShoppingCart, type LucideIcon } from "lucide-react";
 import type { ShopProgress } from "../../../shared/shop-contracts";
 import { cn } from "@/lib/utils";
 import { areaStatus, useShopCopy } from "./shop-copy";
-import { boxStyle, clipStyle, JAR, pointStyle, SCENE, SIDEWALK_SPOTS, SPRITES, spriteStyle } from "./scene";
+import { boxStyle, CABINET_ACCENTS, clipStyle, JAR, pointStyle, SCENE, SIDEWALK_SPOTS, SPRITES, spriteStyle } from "./scene";
 import { SCENE_ART } from "./scene-art";
 import { areaStates, BAYS, storeTier, type AreaState, type MapArea } from "./shop-view";
 import { outArt } from "./store-view";
-import { jarStage } from "./token-view";
+import { jarFill, jarStage } from "./token-view";
 
 export type ShopSceneProps = {
   progress: ShopProgress;
@@ -43,6 +43,7 @@ export function ShopScene({ progress, shownLevel, onOpenArea, onOpenTokens }: Sh
   const tag = (area: MapArea) => area === "street" ? copy.storeTags[tier] : area === "arcade" ? copy.arcadeTag : copy.areas[area];
   const art = outArt(progress, shownLevel, key => SPRITES[key] !== undefined);
   const jar = onOpenTokens && state.front_desk.open ? { label: copy.jar(progress.tokens), sprite: SPRITES[`jar:${jarStage(progress.tokens)}`] } : null;
+  const cabinet = art.cabinet.map(itemId => CABINET_ACCENTS[itemId]).filter(Boolean);
 
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
     const buttons = Array.from(group.current?.querySelectorAll<HTMLButtonElement>(".shop-hit") ?? []);
@@ -77,12 +78,10 @@ export function ShopScene({ progress, shownLevel, onOpenArea, onOpenTokens }: Sh
       const Marker = MARKERS[area];
       return point && <span key={area} className={cn("shop-tag", open && "on", Marker && "marked")} style={pointStyle(point)} aria-hidden>
         {Marker && <Marker className="shop-tag-icon" />}<span className="shop-tag-text">{tag(area)}</span>
+        {/* Cabinet things that are out and have no sprite yet: one colour each along the tag. */}
+        {area === "arcade" && cabinet.length > 0 && <span className="shop-cabinet">{cabinet.map(color => <i key={color} style={{ background: color }} />)}</span>}
       </span>;
     })}
-    {/* No jar painting yet, so the tag keeps an icon marker on phones too. */}
-    {jar && <span className="shop-tag on marked" style={pointStyle(JAR.tag)} aria-hidden>
-      <Coins className="shop-tag-icon" /><span className="shop-tag-text">{copy.jarTag(progress.tokens)}</span>
-    </span>}
     {SIDEWALK_SPOTS.map((spot, index) => <i key={index} className={cn("shop-spot", state.sidewalk.open && "on")} style={boxStyle(spot)} aria-hidden />)}
     <i className={cn("shop-lights", state.rooftop.open && "on")} aria-hidden />
     {states.flatMap((row, index) => {
@@ -91,8 +90,13 @@ export function ShopScene({ progress, shownLevel, onOpenArea, onOpenTokens }: Sh
         aria-label={label} title={label} tabIndex={index === active ? 0 : -1}
         onFocus={() => setActive(index)} onClick={() => onOpenArea(row.area)} />,
       // The jar sits on the counter, so it follows the Front desk for the arrow keys.
-      row.area === "front_desk" && jar && <button key="jar" type="button" className="shop-hit" style={boxStyle(JAR.hit)}
-        aria-label={jar.label} title={jar.label} tabIndex={-1} onClick={onOpenTokens} />];
+      // Its count is inside the button, so a click on the count opens the jar, never a neighbour.
+      row.area === "front_desk" && jar && <button key="jar" type="button" className="shop-hit shop-jar-hit" style={boxStyle(JAR.hit)}
+        aria-label={jar.label} title={jar.label} tabIndex={-1} onClick={onOpenTokens}>
+        {/* No jar painting yet: a glass jar that fills in four stages. */}
+        {!jar.sprite && <span className="shop-jar" aria-hidden><i style={{ height: `${jarFill(progress.tokens)}%` }} /></span>}
+        <span className="shop-jar-tag"><Coins aria-hidden />{copy.jarTag(progress.tokens)}</span>
+      </button>];
     })}
   </div>;
 }

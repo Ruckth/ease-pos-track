@@ -72,18 +72,15 @@ export function storeTabFor(area: MapArea): StoreTab | null {
   return area === "street" ? "sale" : area === "arcade" ? "tokens" : null;
 }
 
-/** The server checks prices and the rate against these; a newer server needs a reload. */
-export function staleStore(progress: ShopProgress) {
-  return { catalogue: progress.versions.catalogue !== CATALOGUE_VERSION, rate: progress.versions.rate !== RATE_VERSION };
-}
+export type StaleCode = "CATALOGUE_CHANGED" | "RATE_CHANGED";
 
 /**
- * One request ID per intent: made when Confirm is first pressed, reused for every retry of the
- * same intent so a lost response can't buy or swap twice, and dropped after success.
+ * The server checks prices and the rate against these. When its versions are newer, or it has
+ * answered CATALOGUE_CHANGED or RATE_CHANGED, nothing can be bought or swapped until a reload.
  */
-export type Attempt = { key: string; requestId: string };
-export function attemptFor(previous: Attempt | null, key: string, newId: () => string): Attempt {
-  return previous?.key === key ? previous : { key, requestId: newId() };
+export function staleStore(progress: ShopProgress, told: StaleCode | null = null): StaleCode | null {
+  if (told === "CATALOGUE_CHANGED" || progress.versions.catalogue !== CATALOGUE_VERSION) return "CATALOGUE_CHANGED";
+  return told === "RATE_CHANGED" || progress.versions.rate !== RATE_VERSION ? "RATE_CHANGED" : null;
 }
 
 const SHOP_CODES = new Set<string>([
@@ -92,8 +89,8 @@ const SHOP_CODES = new Set<string>([
   "INVALID_CHARACTER", "INVALID_AMOUNT",
 ] satisfies ShopErrorCode[]);
 
-/** Codes that say the request ID itself was refused, so a retry needs a new one. */
-const FRESH_ID_CODES = new Set(["REQUEST_ID_CONFLICT", "REQUIRED_REQUEST_ID", "REQUEST_ID_TOO_LONG", "INVALID_REQUEST_ID"]);
+/** Definitive answers for this request ID: the server refused the ID itself, or the amount can never pass. */
+const SETTLED_CODES = new Set(["REQUEST_ID_CONFLICT", "REQUIRED_REQUEST_ID", "REQUEST_ID_TOO_LONG", "INVALID_REQUEST_ID", "INVALID_AMOUNT"]);
 
 /**
  * `null` code: no answer (offline, timeout), so the outcome is unknown and a retry reuses the request ID.
@@ -104,7 +101,13 @@ export type StoreFailure = { code: ShopErrorCode | "OTHER" | null; reload: boole
 export function storeFailure(error: unknown): StoreFailure {
   const raw = errorCode(error);
   const code = raw === undefined ? null : SHOP_CODES.has(raw) ? raw as ShopErrorCode : "OTHER";
-  return { code, reload: code === "CATALOGUE_CHANGED" || code === "RATE_CHANGED", keepRequest: !FRESH_ID_CODES.has(raw ?? "") };
+  return { code, reload: code === "CATALOGUE_CHANGED" || code === "RATE_CHANGED", keepRequest: !SETTLED_CODES.has(raw ?? "") };
+}
+
+/** The switch's name starts with its visible word, Out or Put away, then names the thing. */
+export function switchText(copy: Pick<ShopCopy, "isOut" | "putAway" | "outSwitch">, out: boolean, name: string) {
+  const visible = out ? copy.isOut : copy.putAway;
+  return { visible, name: copy.outSwitch(visible, name) };
 }
 
 /** Plain words for every failure, never a raw code. */
@@ -112,11 +115,83 @@ export function failureText(copy: Pick<ShopCopy, "errors" | "unknownError" | "ot
   return code === null ? copy.unknownError : code === "OTHER" ? copy.otherError : copy.errors[code];
 }
 
-export type OutArt = { sprites: string[]; bays: (typeof BAYS)[number][] };
+/** A refusal that never reached the server, such as no way to make a request ID. */
+const LOCAL_FAILURE: StoreFailure = { code: "OTHER", reload: false, keepRequest: false };
+
+/** `crypto.randomUUID` needs a secure context; plain-HTTP LAN dev still has `getRandomValues`. */
+export function newRequestId(source: Pick<Crypto, "getRandomValues"> & { randomUUID?: () => string } = crypto) {
+  return source.randomUUID?.() ?? Array.from(source.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export type RequestStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+const REQUEST_KEY = "track-trace:shop-request:";
+
+/**
+ * The request IDs of confirmed purchases and swaps that have no answer yet, one per intent
+ * (`item:<itemId>` or `tokens:<count>`). They live outside the dialogs, and in sessionStorage
+ * when it works, so switching tabs, closing the store or the shop, or reloading never makes a
+ * second ID for the same intent: a lost answer is retried with the ID that may already have
+ * charged, and the server replays its receipt.
+ */
+export function requestBook(storage: () => RequestStorage | undefined, newId: () => string) {
+  const memory = new Map<string, string>();
+  const stored = <T,>(apply: (store: RequestStorage) => T) => {
+    try {
+      const store = storage();
+      return store ? apply(store) : undefined;
+    } catch {
+      return undefined; // Storage blocked or full: memory still covers this page.
+    }
+  };
+  return {
+    take(intent: string) {
+      const key = REQUEST_KEY + intent;
+      const requestId = memory.get(key) || stored(store => store.getItem(key)) || newId();
+      memory.set(key, requestId);
+      stored(store => store.setItem(key, requestId));
+      return requestId;
+    },
+    drop(intent: string) {
+      const key = REQUEST_KEY + intent;
+      memory.delete(key);
+      stored(store => store.removeItem(key));
+    },
+  };
+}
+export type RequestBook = ReturnType<typeof requestBook>;
+
+export type Answer<T> = { ok: true; value: T } | { ok: false; failure: StoreFailure };
+
+/** Sends one confirmed intent with its pending request ID, which goes only after success or a definitive refusal. */
+export async function sendConfirmed<T>(book: RequestBook, intent: string, send: (requestId: string) => Promise<T>): Promise<Answer<T>> {
+  let requestId: string;
+  try {
+    requestId = book.take(intent);
+  } catch {
+    return { ok: false, failure: LOCAL_FAILURE };
+  }
+  try {
+    const value = await send(requestId);
+    book.drop(intent);
+    return { ok: true, value };
+  } catch (error) {
+    const failure = storeFailure(error);
+    if (!failure.keepRequest) book.drop(intent);
+    return { ok: false, failure };
+  }
+}
+
+export type OutArt = {
+  sprites: string[];
+  bays: (typeof BAYS)[number][];
+  /** Cabinet things that are out with no sprite yet; the cabinet's tag shows a colour for each. */
+  cabinet: string[];
+};
 
 /**
  * What the scene draws for things that are out in open areas: the item's sprite when the
- * manifest has one, otherwise the furnished clip of its bay from painting 18.
+ * manifest has one, otherwise the furnished clip of its bay from painting 18, or a colour on the
+ * arcade cabinet's tag.
  */
 export function outArt(progress: ShopProgress, shownLevel: number, hasSprite: (key: string) => boolean): OutArt {
   const open = new Set(areaStates(progress, shownLevel).filter(row => row.open).map(row => row.area as string));
@@ -124,6 +199,7 @@ export function outArt(progress: ShopProgress, shownLevel: number, hasSprite: (k
     .map(entry => CATALOGUE.find(item => item.itemId === entry.itemId))
     .filter((item): item is CatalogueItem => item !== undefined && open.has(item.area));
   const sprites = out.map(item => `item:${item.itemId}`).filter(hasSprite);
-  const bays = BAYS.filter(bay => out.some(item => item.area === bay && !hasSprite(`item:${item.itemId}`)));
-  return { sprites, bays };
+  const bare = out.filter(item => !hasSprite(`item:${item.itemId}`));
+  const bays = BAYS.filter(bay => bare.some(item => item.area === bay));
+  return { sprites, bays, cabinet: bare.filter(item => item.area === "arcade").map(item => item.itemId) };
 }

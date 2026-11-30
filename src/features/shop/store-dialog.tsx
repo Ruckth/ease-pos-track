@@ -10,7 +10,7 @@ import { ItemCard } from "./item-card";
 import { useShopCopy, type ShopCopy } from "./shop-copy";
 import { storeTier } from "./shop-view";
 import { FailureNote, useConfirmRequest } from "./store-request";
-import { itemHome, staleStore, storeSections, tokenCards, type StoreActions, type StoreTab } from "./store-view";
+import { itemHome, staleStore, storeSections, tokenCards, type StaleCode, type StoreActions, type StoreFailure, type StoreTab } from "./store-view";
 import { TokenTab } from "./token-tab";
 
 const TABS = ["sale", "tokens"] as const satisfies readonly StoreTab[];
@@ -41,14 +41,17 @@ export function StoreDialog({ tab, onTabChange, onClose, progress, actions, onSh
 }) {
   const { copy } = useShopCopy();
   const [confirm, setConfirm] = useState<{ item: CatalogueItem; open: boolean } | null>(null);
-  const request = useConfirmRequest();
-  const stale = staleStore(progress);
+  // The server said the catalogue or the rate changed; progress may not show it yet.
+  const [told, setTold] = useState<StaleCode | null>(null);
+  const stale = staleStore(progress, told);
+  const noteFailure = ({ code }: StoreFailure) => { if (code === "CATALOGUE_CHANGED" || code === "RATE_CHANGED") setTold(code); };
+  const request = useConfirmRequest(noteFailure);
   const startBuy = (item: CatalogueItem) => { request.clear(); setConfirm({ item, open: true }); };
   const buy = async () => {
     if (!confirm) return;
     const { item } = confirm;
     const done = bought(copy, item, progress);
-    const receipt = await request.run(item.itemId, requestId => actions.purchase({ itemId: item.itemId, requestId, expectedCatalogueVersion: CATALOGUE_VERSION }));
+    const receipt = await request.run(`item:${item.itemId}`, requestId => actions.purchase({ itemId: item.itemId, requestId, expectedCatalogueVersion: CATALOGUE_VERSION }));
     if (!receipt) return;
     setConfirm({ item, open: false });
     toast.success(done, { action: { label: copy.showMe, onClick: () => onShow(item) } });
@@ -70,14 +73,14 @@ export function StoreDialog({ tab, onTabChange, onClose, progress, actions, onSh
             {value === "sale" ? copy.forSale : copy.arcadeTokens}
           </Button>)}
         </div>
-        {(tab === "tokens" ? stale.rate : stale.catalogue) &&
-          <FailureNote failure={{ code: tab === "tokens" ? "RATE_CHANGED" : "CATALOGUE_CHANGED", reload: true, keepRequest: true }} />}
+        {/* A newer catalogue or rate locks buying and swapping on both tabs until a reload. */}
+        {stale && <FailureNote failure={{ code: stale, reload: true, keepRequest: true }} />}
         {tab === "tokens"
-          ? <TokenTab bolts={progress.bolts} cards={tokenCards(progress)} exchange={actions.exchangeTokens} onBuy={startBuy} onShow={onShow} />
+          ? <TokenTab bolts={progress.bolts} cards={tokenCards(progress)} locked={stale !== null} exchange={actions.exchangeTokens} onBuy={startBuy} onShow={onShow} onFailure={noteFailure} />
           : storeSections(progress).map(section => <section key={section.tier} aria-labelledby={`shop-tier-${section.tier}`} className="flex flex-col gap-2">
             <h3 id={`shop-tier-${section.tier}`} className="text-sm font-semibold">{copy.tierSection(section.tier, section.level)}</h3>
             <ul className="grid gap-3 sm:grid-cols-2">
-              {section.cards.map(card => <ItemCard key={card.item.itemId} card={card} onBuy={startBuy} onShow={onShow} />)}
+              {section.cards.map(card => <ItemCard key={card.item.itemId} card={card} locked={stale !== null} onBuy={startBuy} onShow={onShow} />)}
             </ul>
           </section>)}
       </div>
@@ -85,7 +88,7 @@ export function StoreDialog({ tab, onTabChange, onClose, progress, actions, onSh
     <AlertDialog open={confirm?.open ?? false} onOpenChange={open => { if (!open && confirm) setConfirm({ ...confirm, open: false }); }}
       title={confirm && price ? copy.confirmBuy(copy.itemName(confirm.item.itemId), price) : ""}
       description={confirm ? placement(copy, confirm.item, progress) : ""}
-      confirmLabel={request.failure ? copy.tryAgain : copy.buy} onConfirm={() => void buy()} keepOpen busy={request.busy} confirmVariant="default"
+      confirmLabel={request.failure ? copy.tryAgain : copy.buy} onConfirm={() => void buy()} keepOpen busy={request.busy} confirmDisabled={stale !== null} confirmVariant="default"
       // After a purchase the Buy button is gone, so focus the card's own button (Show me, or Buy after Cancel).
       finalFocus={() => confirm && document.querySelector<HTMLElement>(`[data-shop-item="${confirm.item.itemId}"] button:not(:disabled)`)}>
       {confirm?.item.kind === "helper" && <p className="mt-2 text-sm">{copy.helperNote}</p>}

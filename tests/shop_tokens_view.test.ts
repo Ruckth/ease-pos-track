@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { BOLTS_PER_TOKEN } from "../shared/shop-rules";
-import { clampSwap, jarStage, MAX_SWAP, QUICK_PICKS, swapState } from "../src/features/shop/token-view";
+import { shopCopy } from "../src/features/shop/shop-copy";
+import { clampSwap, jarFill, jarStage, MAX_SWAP, QUICK_PICKS, swapState } from "../src/features/shop/token-view";
 
 test("a swap is 1 to 100 whole tokens", () => {
   assert.equal(MAX_SWAP, 100);
@@ -27,4 +28,13 @@ test("fewer than 20 Bolts, or a debt, can't buy a token", () => {
 
 test("the jar fills in four stages", () => {
   assert.deepEqual([0, 1, 9, 10, 29, 30, 500].map(jarStage), [0, 1, 1, 2, 2, 3, 3]);
+  // The stand-in jar is drawn visibly fuller at each stage, and empty with no tokens.
+  assert.deepEqual([0, 1, 10, 30].map(jarFill), [0, 30, 60, 90]);
+});
+
+test("the jar's visible count is part of its name, in English and Thai", () => {
+  for (const language of ["en", "th"] as const) {
+    const copy = shopCopy(language);
+    for (const tokens of [0, 1, 12, 1500]) assert.ok(copy.jar(tokens).includes(copy.jarTag(tokens)), `${language} ${tokens}`);
+  }
 });
