@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { toast } from "sonner";
+import { dismissNotices } from "@/features/tickets/operation-notices";
 import { APP_PATHS, normalizePathname } from "@/lib/app-routes";
 import { safeReturnTarget, type GuardSession } from "./route-guards";
 import { useSessionActions, useViewer } from "./adapter";
@@ -33,7 +34,7 @@ export function useLeave() {
   const { signOut } = useSessionActions();
   return useCallback(async (path: string) => {
     leavingIntentionally = true;
-    toast.dismiss();
+    dismissNotices(toast);
     try { await signOut(); } finally { window.location.replace(path); }
   }, [signOut]);
 }
@@ -43,7 +44,7 @@ export function useLeave() {
 export function useSessionExpiry(loginPath: string) {
   const { signOut } = useSessionActions();
   return useCallback(() => {
-    toast.dismiss();
+    dismissNotices(toast);
     void signOut().catch(() => window.location.replace(loginPath + "?expired=1"));
   }, [signOut, loginPath]);
 }

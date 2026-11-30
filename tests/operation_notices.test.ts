@@ -4,7 +4,7 @@ import type { ExternalToast } from "sonner";
 import type { Id } from "../convex/_generated/dataModel";
 import type { StatusReward } from "../shared/shop-contracts";
 import { rewardCopy } from "../src/features/shop/reward-copy";
-import { createOperationNotices, type Toaster } from "../src/features/tickets/operation-notices";
+import { createOperationNotices, dismissNotices, type Toaster } from "../src/features/tickets/operation-notices";
 import { ticketOperations, type StatusDetail, type TicketAdapter } from "../src/features/tickets/operations";
 
 const ticketId = "ticket-1" as Id<"tickets">;
@@ -15,7 +15,7 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
 const press = (button: ExternalToast["action"]) => (button as unknown as { onClick: () => void }).onClick();
 
 /** Status writes return version 5 and undo returns 6. Reward reads wait until the test answers them. */
-function harness() {
+function harness({ undoFails = false } = {}) {
   const toasts: { title: string; options?: ExternalToast }[] = [];
   const toaster: Toaster = { success: (title, options) => toasts.push({ title, options }), error: title => toasts.push({ title }) };
   const asked: StatusDetail[] = [];
@@ -23,7 +23,7 @@ function harness() {
   let shopOpened = 0;
   const adapter = {
     status: async () => ({ version: 5, eventId: "event-5" }),
-    undoStatus: async () => ({ version: 6 }),
+    undoStatus: async () => { if (undoFails) throw new Error("offline"); return { version: 6 }; },
     edit: async () => ({ version: 5, eventId: "event-edit" }),
   } as unknown as TicketAdapter;
   const notices = createOperationNotices(toaster, { message: message => message, undo: "Undo", failure: () => "Failed" }, {
@@ -114,4 +114,42 @@ test("a failed read leaves the notice as it is, and other changes never read the
   await h.operations.edit(item, "Title", "Description");
   assert.deepEqual(h.asked, []);
   assert.equal(h.toasts[0].options?.id, undefined);
+});
+
+test("a Project switch or sign-out is final: nothing started before it shows a toast afterwards", async () => {
+  let dismissed = 0;
+  const dismiss = () => dismissNotices({ dismiss: () => { dismissed++; } });
+
+  // The reward read lands after the dismissal, even though sonner never reported onDismiss.
+  const read = harness();
+  await read.operations.status(item, "done");
+  dismiss();
+  await read.answer(5, award(3));
+  assert.equal(read.toasts.length, 1);
+
+  // Undo was pressed, then the Project changed before the reversal was read.
+  const reversed = harness();
+  await reversed.operations.status(item, "done");
+  press(reversed.toasts[0].options?.action);
+  await settle();
+  dismiss();
+  await reversed.answer(6, reversal);
+  assert.equal(reversed.toasts.length, 1);
+
+  // Undo failed after the user signed out.
+  const failed = harness({ undoFails: true });
+  await failed.operations.status(item, "done");
+  press(failed.toasts[0].options?.action);
+  dismiss();
+  await settle();
+  assert.deepEqual(failed.toasts.map(toast => toast.title), ["POS-0012 · statusUpdated"]);
+  assert.equal(dismissed, 3);
+
+  // Notices made after the dismissal work as before.
+  const fresh = harness({ undoFails: true });
+  await fresh.operations.status(item, "done");
+  await fresh.answer(5, award());
+  press(fresh.toasts[1].options?.action);
+  await settle();
+  assert.deepEqual(fresh.toasts.map(toast => toast.title), ["POS-0012 · statusUpdated", "POS-0012 · statusUpdated", "POS-0012 · Failed"]);
 });

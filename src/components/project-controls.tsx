@@ -1,6 +1,7 @@
 import { FormEvent, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useProjects, useCreateProject, useProjectMembers } from "@/app/adapter";
 import { toast } from "sonner";
+import { dismissNotices } from "@/features/tickets/operation-notices";
 import { ChevronDown, FolderKanban, Loader2, Plus, Trash2 } from "lucide-react";
 import type { Id } from "../../convex/_generated/dataModel";
 import { projectKeyExample, suggestProjectKey } from "../../shared/ticket-numbers";
@@ -34,7 +35,7 @@ export function useCurrentProject(
   const lastNotice = useRef<string | null>(null);
   const current = projects ? pickProject(projects, requestedKey ?? null) : undefined;
   // An Undo closure belongs to the Project and session that produced it.
-  useEffect(() => () => { toast.dismiss(); }, [current?.key]);
+  useEffect(() => () => dismissNotices(toast), [current?.key]);
 
   useEffect(() => {
     if (!projects) return;
