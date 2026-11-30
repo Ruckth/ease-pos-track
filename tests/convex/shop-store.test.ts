@@ -130,6 +130,16 @@ test("purchases and placement enforce outfit exclusivity and version every chang
   ]));
   await expect(s.setOut("work-apron", false, 2)).resolves.toEqual({ version: 3 });
   expect((await s.progress())?.inventory.find(item => item.itemId === "red-hoodie")).toEqual({ itemId: "red-hoodie", out: false, version: 1 });
+
+  // A third outfit only puts away what is out: outfits already put away keep their versions.
+  await s.credit({ exp: 0, bolts: 90 });
+  await s.setOut("work-apron", true, 3);
+  await s.purchase("overalls", "overalls");
+  expect((await s.progress())?.inventory).toEqual(expect.arrayContaining([
+    { itemId: "work-apron", out: false, version: 5 },
+    { itemId: "red-hoodie", out: false, version: 1 },
+    { itemId: "overalls", out: true, version: 0 },
+  ]));
 });
 
 test("a staff member can put out their own item in a locked area and reuse another staff member's request ID", async () => {
