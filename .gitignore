@@ -22,3 +22,7 @@ test-results/
 
 # Local preview slot state, immutable builds, and logs.
 .preview/
+
+# Local code-intelligence caches (Serena, graphify).
+.serena/
+graphify-out/
