@@ -274,13 +274,14 @@
   }
 
   /* Two buttons beside the text squeeze it onto many lines: give the text the full width and
-     put the buttons in a row under it. 1.75rem is the icon and the gap after it. */
+     put the buttons in a row under it. The text leaves 40 px for the icon (17 px with its margins)
+     and the gap, too little for a button, so the buttons always wrap and the text never does. */
   :root [data-sonner-toast].app-toast:has(.app-toast-cancel) {
     flex-wrap: wrap;
     row-gap: 0.5rem;
   }
   :root [data-sonner-toast].app-toast:has(.app-toast-cancel) [data-content] {
-    flex-basis: calc(100% - 1.75rem);
+    flex-basis: calc(100% - 40px);
   }
   :root [data-sonner-toast].app-toast:has(.app-toast-cancel) .app-toast-action {
     margin-inline-start: 0;

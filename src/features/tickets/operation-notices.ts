@@ -26,8 +26,8 @@ export function dismissNotices(toaster: { dismiss: () => unknown }) {
   epoch++;
   toaster.dismiss();
 }
-/** A check that stays true until the next `dismissNotices`. */
-const current = () => {
+/** A check that stays true until the next `dismissNotices`. Take it before work that ends in a toast. */
+export const currentNotices = () => {
   const born = epoch;
   return () => epoch === born;
 };
@@ -49,10 +49,10 @@ const readLine = (reward: RewardNotices, detail: StatusDetail) =>
  */
 export function createOperationNotices(toaster: Toaster, words: NoticeWords, reward?: RewardNotices): OperationNotices {
   return {
-    current,
+    current: currentNotices,
     success: (message, reference, undo, detail) => {
       const title = `${reference} · ${words.message(message)}`;
-      const live = current();
+      const live = currentNotices();
       const late = () => !live();
       let showing = true;
       const end = () => { showing = false; };

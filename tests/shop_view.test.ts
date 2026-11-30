@@ -169,7 +169,7 @@ const overlaps = (a: Box, b: Box) =>
  * The scene's width in the shop dialog: 16 px padding a side on phones (20 px from 640 px), and
  * at most 896 px with padding on a desktop. The scene is 3:2.
  */
-const SCENE_WIDTHS = { 390: 390 - 32, "390 with scrollbar": 390 - 32 - 15, 621: 621 - 32, 1280: 896 - 40 };
+const SCENE_WIDTHS = { "320 with scrollbar": 320 - 32 - 15, 360: 360 - 32, 390: 390 - 32, "390 with scrollbar": 390 - 32 - 15, 621: 621 - 32, 1280: 896 - 40 };
 
 /** A box as drawn: `.shop-hit` has a 44 px minimum, which grows a small button right and down. */
 function drawn(box: Box, width: number): Box {
