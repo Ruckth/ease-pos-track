@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import type { ShopProgress } from "../../../shared/shop-contracts";
 import { useShopCopy } from "./shop-copy";
 import type { RoomItem } from "./shop-view";
-import { storeFailure, wardrobe } from "./store-view";
+import { failureText, storeFailure, wardrobe } from "./store-view";
 
 export type SetOut = (args: { itemId: string; out: boolean; expectedVersion: number }) => Promise<unknown>;
 
@@ -17,8 +17,7 @@ function OutSwitch({ row, version, onSetOut }: { row: RoomItem; version: number;
     try {
       await onSetOut({ itemId: row.item.itemId, out: next, expectedVersion: version });
     } catch (error) {
-      const { code } = storeFailure(error);
-      toast.error(code ? copy.errors[code] : copy.unknownError);
+      toast.error(failureText(copy, storeFailure(error)));
     } finally {
       setPending(null);
     }

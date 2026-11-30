@@ -3,8 +3,9 @@ import test from "node:test";
 import { CATALOGUE, CATALOGUE_VERSION, levelForExp, LEVELS, nextLevelAt, RATE_VERSION, unlockedAreas } from "../shared/shop-rules";
 import type { ShopProgress } from "../shared/shop-contracts";
 import {
-  attemptFor, cardState, outArt, staleStore, storeFailure, storeSections, storeTabFor, tokenCards, wardrobe,
+  attemptFor, cardState, failureText, outArt, staleStore, storeFailure, storeSections, storeTabFor, tokenCards, wardrobe,
 } from "../src/features/shop/store-view";
+import { shopCopy } from "../src/features/shop/shop-copy";
 
 function progress(exp: number, change: Partial<ShopProgress> = {}): ShopProgress {
   const opened = change.opened ?? true;
@@ -106,7 +107,25 @@ test("failures say whether to reload and whether the request ID survives", () =>
   assert.deepEqual(storeFailure({ data: { code: "NOT_ENOUGH_BOLTS" } }), { code: "NOT_ENOUGH_BOLTS", reload: false, keepRequest: true });
   // Offline or unknown: keep the ID so a retry can't buy twice.
   assert.deepEqual(storeFailure(new TypeError("Failed to fetch")), { code: null, reload: false, keepRequest: true });
-  assert.deepEqual(storeFailure({ data: { code: "INTERNAL_ERROR" } }), { code: null, reload: false, keepRequest: true });
+  // A code the shop has no words for still reads as a refusal, and a refused request ID is replaced.
+  assert.deepEqual(storeFailure({ data: { code: "INTERNAL_ERROR" } }), { code: "OTHER", reload: false, keepRequest: true });
+  assert.deepEqual(storeFailure({ data: { code: "STAFF_ONLY" } }), { code: "OTHER", reload: false, keepRequest: true });
+  for (const code of ["REQUIRED_REQUEST_ID", "REQUEST_ID_TOO_LONG", "INVALID_REQUEST_ID"]) {
+    assert.deepEqual(storeFailure({ data: { code } }), { code: "OTHER", reload: false, keepRequest: false });
+  }
+});
+
+test("every failure has plain words in English and Thai, never a raw code", () => {
+  const codes = ["NAMED_STAFF_REQUIRED", "STAFF_ONLY", "REQUIRED_REQUEST_ID", "REQUEST_ID_TOO_LONG", "INVALID_REQUEST_ID", "INTERNAL_ERROR", "NOT_ENOUGH_BOLTS", "SOMETHING_NEW"];
+  for (const language of ["en", "th"] as const) {
+    const copy = shopCopy(language);
+    for (const code of codes) {
+      const text = failureText(copy, storeFailure({ data: { code } }));
+      assert.ok(text.length > 0 && !/[A-Z]{2,}_[A-Z]/.test(text), `${language} ${code}: ${text}`);
+    }
+    assert.equal(failureText(copy, storeFailure(new TypeError("Failed to fetch"))), copy.unknownError);
+    assert.equal(failureText(copy, { code: "OTHER" }), copy.otherError);
+  }
 });
 
 test("things that are out draw their sprite, otherwise the furnished clip of their bay", () => {

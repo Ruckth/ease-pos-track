@@ -131,6 +131,7 @@ const en = {
     INVALID_AMOUNT: "Pick 1 to 100 tokens.",
   } satisfies Record<ShopErrorCode, string>,
   unknownError: "Couldn't reach your shop. Check the connection and try again.",
+  otherError: "That didn't work. Try again.",
   reload: "Reload",
   // Arcade tokens
   tokensBody: "Swap Bolts for tokens to use in the Arcade. The first game isn't here yet. Until then, tokens dress up your arcade cabinet, and the rest wait in the jar on your Front desk. Tokens never expire.",
@@ -314,6 +315,7 @@ const th: typeof en = {
     INVALID_AMOUNT: "เลือก 1 ถึง 100 โทเค็น",
   },
   unknownError: "ติดต่อร้านไม่ได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+  otherError: "ทำรายการไม่สำเร็จ ลองอีกครั้ง",
   reload: "โหลดใหม่",
   tokensBody: "แลก Bolts เป็นโทเค็นเพื่อใช้ที่ตู้เกม เกมแรกยังมาไม่ถึง ระหว่างนี้โทเค็นใช้ตกแต่งตู้เกมได้ ส่วนที่เหลือเก็บไว้ในโหลบนหน้าร้านของคุณ โทเค็นไม่มีวันหมดอายุ",
   rate: bolts => `${count(bolts)} Bolts = 1 โทเค็น`,

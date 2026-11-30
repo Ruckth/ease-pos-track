@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useShopCopy } from "./shop-copy";
-import { attemptFor, storeFailure, type Attempt, type StoreFailure } from "./store-view";
+import { attemptFor, failureText, storeFailure, type Attempt, type StoreFailure } from "./store-view";
 
 /**
  * Runs a confirmed purchase or swap. The request ID is made when Confirm is first pressed and
@@ -36,7 +36,7 @@ export function FailureNote({ failure }: { failure: StoreFailure | null }) {
   const { copy } = useShopCopy();
   if (!failure) return null;
   return <div role="alert" className="mt-3 flex flex-col items-start gap-2 text-sm text-destructive">
-    <p>{failure.code ? copy.errors[failure.code] : copy.unknownError}</p>
+    <p>{failureText(copy, failure)}</p>
     {failure.reload && <Button type="button" size="touch" variant="outline" onClick={() => window.location.reload()}>{copy.reload}</Button>}
   </div>;
 }

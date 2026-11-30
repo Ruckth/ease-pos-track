@@ -1,6 +1,7 @@
 import { CATALOGUE, catalogueFor, CATALOGUE_VERSION, RATE_VERSION, type CatalogueItem } from "../../../shared/shop-rules";
 import type { ExchangeReceipt, PurchaseReceipt, ShopErrorCode, ShopProgress } from "../../../shared/shop-contracts";
 import { errorCode } from "../../../shared/errors";
+import type { ShopCopy } from "./shop-copy";
 import { areaStates, BAYS, MAP_AREAS, opensAt, type MapArea, type RoomItem } from "./shop-view";
 
 /** The three store mutations (shop_store:purchase, setOut, exchangeTokens), supplied by the adapter. */
@@ -91,13 +92,24 @@ const SHOP_CODES = new Set<string>([
   "INVALID_CHARACTER", "INVALID_AMOUNT",
 ] satisfies ShopErrorCode[]);
 
-export type StoreFailure = { code: ShopErrorCode | null; reload: boolean; keepRequest: boolean };
+/** Codes that say the request ID itself was refused, so a retry needs a new one. */
+const FRESH_ID_CODES = new Set(["REQUEST_ID_CONFLICT", "REQUIRED_REQUEST_ID", "REQUEST_ID_TOO_LONG", "INVALID_REQUEST_ID"]);
 
-/** null code means the outcome is unknown (offline, timeout): retry with the same request ID. */
+/**
+ * `null` code: no answer (offline, timeout), so the outcome is unknown and a retry reuses the request ID.
+ * `"OTHER"`: the server refused with a code the shop has no words for, such as STAFF_ONLY or INTERNAL_ERROR.
+ */
+export type StoreFailure = { code: ShopErrorCode | "OTHER" | null; reload: boolean; keepRequest: boolean };
+
 export function storeFailure(error: unknown): StoreFailure {
   const raw = errorCode(error);
-  const code = raw && SHOP_CODES.has(raw) ? raw as ShopErrorCode : null;
-  return { code, reload: code === "CATALOGUE_CHANGED" || code === "RATE_CHANGED", keepRequest: code !== "REQUEST_ID_CONFLICT" };
+  const code = raw === undefined ? null : SHOP_CODES.has(raw) ? raw as ShopErrorCode : "OTHER";
+  return { code, reload: code === "CATALOGUE_CHANGED" || code === "RATE_CHANGED", keepRequest: !FRESH_ID_CODES.has(raw ?? "") };
+}
+
+/** Plain words for every failure, never a raw code. */
+export function failureText(copy: Pick<ShopCopy, "errors" | "unknownError" | "otherError">, { code }: Pick<StoreFailure, "code">) {
+  return code === null ? copy.unknownError : code === "OTHER" ? copy.otherError : copy.errors[code];
 }
 
 export type OutArt = { sprites: string[]; bays: (typeof BAYS)[number][] };
