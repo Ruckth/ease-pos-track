@@ -10,13 +10,13 @@ const { en, th } = rewardCopy;
 
 test("an award inside a level shows only the amounts", () => {
   assert.deepEqual(rewardLine(award(2, 2), en), { text: "+10 EXP · +10 Bolts", seeShop: false });
-  assert.deepEqual(rewardLine(award(2, 2), th), { text: "+10 EXP · +10 โบลต์", seeShop: false });
+  assert.deepEqual(rewardLine(award(2, 2), th), { text: "+10 EXP · +10 Bolts", seeShop: false });
 });
 
 test("a level-up names what opened and offers the shop", () => {
   assert.deepEqual(rewardLine(award(2, 3), en), { text: "+10 EXP · +10 Bolts · Level 3! The Parts room is open.", seeShop: true });
   assert.deepEqual(rewardLine(award(1, 2), en), { text: "+10 EXP · +10 Bolts · Level 2! The Workbench is open.", seeShop: true });
-  assert.deepEqual(rewardLine(award(1, 2), th), { text: "+10 EXP · +10 โบลต์ · เลเวล 2! โต๊ะช่างเปิดแล้ว", seeShop: true });
+  assert.deepEqual(rewardLine(award(1, 2), th), { text: "+10 EXP · +10 Bolts · เลเวล 2! โต๊ะช่างเปิดแล้ว", seeShop: true });
 });
 
 test("level 5 opens no room, so the line names the new store stock", () => {
@@ -32,7 +32,7 @@ test("a reversal takes the amounts back whatever their sign and never offers the
   const reversal = { kind: "reversal", exp: -10, bolts: -10, levelBefore: 3, levelAfter: 2 } as const;
   assert.deepEqual(rewardLine(reversal, en), { text: "−10 EXP · −10 Bolts", seeShop: false });
   assert.deepEqual(rewardLine({ ...reversal, exp: 10, bolts: 10 }, en), { text: "−10 EXP · −10 Bolts", seeShop: false });
-  assert.deepEqual(rewardLine(reversal, th), { text: "−10 EXP · −10 โบลต์", seeShop: false });
+  assert.deepEqual(rewardLine(reversal, th), { text: "−10 EXP · −10 Bolts", seeShop: false });
 });
 
 test("no reward, or one that moved nothing, shows no line", () => {

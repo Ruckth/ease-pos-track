@@ -28,8 +28,8 @@ const en = {
 };
 
 const th: typeof en = {
-  award: (exp, bolts) => `+${exp} EXP · +${bolts} โบลต์`,
-  reversal: (exp, bolts) => `−${exp} EXP · −${bolts} โบลต์`,
+  award: (exp, bolts) => `+${exp} EXP · +${bolts} Bolts`,
+  reversal: (exp, bolts) => `−${exp} EXP · −${bolts} Bolts`,
   levelUp: level => `เลเวล ${level}!`,
   newStock: "ร้านค้ามีของใหม่แล้ว",
   opened: {
