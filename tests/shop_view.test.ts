@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { levelForExp, nextLevelAt, LEVELS, unlockedAreas } from "../shared/shop-rules";
 import type { ShopProgress } from "../shared/shop-contracts";
+import { SCENE, SIDEWALK_SPOTS, type Box } from "../src/features/shop/scene";
 import {
   acknowledgeBanner, areaStates, chipState, characterId, currentBanner, levelPercent, MAP_AREAS, NEW_RUN, opensAt, parseCharacter,
   pendingMoments, roomDetail, storeTier,
@@ -159,6 +160,30 @@ test("Skip all saves the newest level, and the last banner ends the run", () => 
   assert.deepEqual(last, { run: { playedTo: 2, done: 0 }, seen: 2, ended: true });
   assert.equal(currentBanner(progress(0, { opened: false, seenLevel: 0 }), NEW_RUN), null);
   assert.equal(currentBanner(progress(30, { seenLevel: 3 }), NEW_RUN), null);
+});
+
+const overlaps = (a: Box, b: Box) =>
+  a.left < 100 - b.right && b.left < 100 - a.right && a.top < 100 - b.bottom && b.top < 100 - a.bottom;
+
+test("no two scene buttons overlap, and each is 44 px on a 390 px phone", () => {
+  // The scene is 390 px minus the dialog's 16 px padding on each side, at 3:2.
+  const width = 390 - 32, height = width * 720 / 1080;
+  const hits = Object.entries(SCENE).map(([area, place]) => [area, place.hit] as const);
+  for (const [area, hit] of hits) {
+    assert.ok((100 - hit.left - hit.right) * width / 100 >= 44, `${area} is narrower than 44 px`);
+    assert.ok((100 - hit.top - hit.bottom) * height / 100 >= 44, `${area} is shorter than 44 px`);
+  }
+  for (const [index, [a, boxA]] of hits.entries()) {
+    for (const [b, boxB] of hits.slice(index + 1)) assert.ok(!overlaps(boxA, boxB), `${a} overlaps ${b}`);
+  }
+});
+
+test("every sidewalk spot sits inside the sidewalk button and no other", () => {
+  const { hit } = SCENE.sidewalk;
+  for (const spot of SIDEWALK_SPOTS) {
+    assert.ok(spot.left >= hit.left && spot.right >= hit.right && spot.top >= hit.top && spot.bottom >= hit.bottom);
+    for (const [area, place] of Object.entries(SCENE)) if (area !== "sidewalk") assert.ok(!overlaps(spot, place.hit), `spot overlaps ${area}`);
+  }
 });
 
 test("the street shows the cart, then the van at level 5 and the truck at level 10", () => {

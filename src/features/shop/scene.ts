@@ -1,14 +1,7 @@
 import type { CSSProperties } from "react";
-import shopOpen from "./art/shop-open.webp";
-import shopFull from "./art/shop-full.webp";
 import type { MapArea } from "./shop-view";
 
-/**
- * Placeholder art: painting 16 is the base scene and painting 18 supplies
- * furnished bays (clipped with `clip`) until item sprites cover a bay. Both are
- * 1080x720 (3:2). Replace the files and keep the size.
- */
-export const SCENE_ART = { base: shopOpen, furnished: shopFull, width: 1080, height: 720 } as const;
+// The paintings themselves are in scene-art.ts, so this table loads in unit tests.
 
 /** Percent insets from each edge of the scene. */
 export type Box = { top: number; right: number; bottom: number; left: number };
@@ -23,21 +16,28 @@ export type ScenePlace = {
   clip?: Box;
 };
 
-const bay = (left: number, right: number): ScenePlace => {
+/** A bay: the shutter and furnished clip cover the painted bay; the button may start further right. */
+const bay = (left: number, right: number, hitLeft = left): ScenePlace => {
   const box = { top: 31, bottom: 19.5, left, right };
-  return { hit: box, clip: box, tag: { top: 33.5, left: left + 1.3 } };
+  return { hit: { ...box, left: hitLeft }, clip: box, tag: { top: 33.5, left: left + 1.3 } };
 };
 
-/** Positions measured on paintings 16 and 18. Sidewalk spots and roof lights are in shop-scene.css. */
+/**
+ * Positions measured on paintings 16 and 18. Hit areas never overlap, and each is at least
+ * 44 px on a 390 px phone (a 358 px scene), so the CSS minimum never pushes one into another.
+ */
 export const SCENE: Record<MapArea, ScenePlace> = {
-  street: { hit: { top: 80.5, right: 0, bottom: 0, left: 62 }, tag: { top: 87, right: 2.5 } },
-  arcade: { hit: { top: 62, right: 89.7, bottom: 19.5, left: 0 }, tag: { top: 71, left: 1.5 } },
-  front_desk: bay(10.3, 62.6),
+  street: { hit: { top: 80.5, right: 0, bottom: 0, left: 78 }, tag: { top: 87, right: 2.5 } },
+  arcade: { hit: { top: 60, right: 87, bottom: 19.5, left: 0 }, tag: { top: 71, left: 1.5 } },
+  front_desk: bay(10.3, 62.6, 13),
   workbench: bay(37.4, 27.4),
   parts_room: bay(72.6, 6.3),
-  sidewalk: { hit: { top: 80.5, right: 38, bottom: 0, left: 0 } },
+  sidewalk: { hit: { top: 80.5, right: 22, bottom: 0, left: 0 } },
   rooftop: { hit: { top: 2, right: 2, bottom: 76, left: 2 }, tag: { top: 9.5, left: 40 } },
 };
+
+/** The three outdoor spots from level 4, inside the sidewalk's hit area. */
+export const SIDEWALK_SPOTS: readonly Box[] = [18, 41, 64].map(left => ({ top: 82.5, bottom: 13, left, right: 100 - left - 7 }));
 
 /**
  * Real art drops in here: one entry per sprite, in 1536x1024 painting pixels.

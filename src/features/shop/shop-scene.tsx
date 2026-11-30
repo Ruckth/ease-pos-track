@@ -1,9 +1,11 @@
 import "./shop-scene.css";
 import { useRef, useState, type KeyboardEvent } from "react";
+import { Gamepad2, ShoppingCart, type LucideIcon } from "lucide-react";
 import type { ShopProgress } from "../../../shared/shop-contracts";
 import { cn } from "@/lib/utils";
 import { areaStatus, useShopCopy } from "./shop-copy";
-import { boxStyle, pointStyle, SCENE, SCENE_ART, SPRITES, spriteStyle } from "./scene";
+import { boxStyle, pointStyle, SCENE, SIDEWALK_SPOTS, SPRITES, spriteStyle } from "./scene";
+import { SCENE_ART } from "./scene-art";
 import { areaStates, BAYS, storeTier, type AreaState, type MapArea } from "./shop-view";
 
 export type ShopSceneProps = {
@@ -14,6 +16,8 @@ export type ShopSceneProps = {
 };
 
 const STEP: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+/** Areas without a painted bay keep an icon marker when phones hide the name tags. */
+const MARKERS: Partial<Record<MapArea, LucideIcon>> = { street: ShoppingCart, arcade: Gamepad2 };
 
 function Padlock() {
   return <svg viewBox="0 0 13 13" shapeRendering="crispEdges" aria-hidden>
@@ -51,7 +55,7 @@ export function ShopScene({ progress, shownLevel, onOpenArea }: ShopSceneProps) 
       const sprite = open ? SPRITES[`area:${area}`] : undefined;
       return sprite && <i key={area} className="shop-sprite" style={spriteStyle(sprite)} aria-hidden />;
     })}
-    {BAYS.map(area => <div key={area} className="shop-bay" style={boxStyle(SCENE[area].hit)} aria-hidden>
+    {BAYS.map(area => <div key={area} className="shop-bay" style={boxStyle(SCENE[area].clip ?? SCENE[area].hit)} aria-hidden>
       <div className={cn("shop-shutter", state[area].open && "up")}>
         <Padlock />
         <b>{state[area].opensAt <= 1 ? copy.plateFirst : copy.plateLevel(state[area].opensAt)}</b>
@@ -60,9 +64,12 @@ export function ShopScene({ progress, shownLevel, onOpenArea }: ShopSceneProps) 
     </div>)}
     {states.map(({ area, open }) => {
       const point = SCENE[area].tag;
-      return point && <span key={area} className={cn("shop-tag", open && "on")} style={pointStyle(point)} aria-hidden>{tag(area)}</span>;
+      const Marker = MARKERS[area];
+      return point && <span key={area} className={cn("shop-tag", open && "on", Marker && "marked")} style={pointStyle(point)} aria-hidden>
+        {Marker && <Marker className="shop-tag-icon" />}<span className="shop-tag-text">{tag(area)}</span>
+      </span>;
     })}
-    {[1, 2, 3].map(spot => <i key={spot} className={cn("shop-spot", `s${spot}`, state.sidewalk.open && "on")} aria-hidden />)}
+    {SIDEWALK_SPOTS.map((spot, index) => <i key={index} className={cn("shop-spot", state.sidewalk.open && "on")} style={boxStyle(spot)} aria-hidden />)}
     <i className={cn("shop-lights", state.rooftop.open && "on")} aria-hidden />
     {states.map((row, index) => {
       const label = `${copy.areas[row.area]} · ${areaStatus(copy, row, tier)}`;
