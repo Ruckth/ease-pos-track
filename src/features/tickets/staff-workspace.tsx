@@ -378,7 +378,8 @@ export function StaffWorkspace({ viewer, onLogout, t3Settings = false, onT3Setti
     {t3Settings && <Dialog open onOpenChange={() => onT3Settings?.(false)} title={t("connectT3")}>
       <Suspense fallback={toolLoading}><ConnectT3Code key={viewer.staffId} requestProof={requestT3Proof} /></Suspense>
     </Dialog>}
-    {shop && <ShopDialog onClose={() => onShop?.(false)} onCreateTicket={canCompose ? () => { onShop?.(false); composer.show(); } : undefined} />}
+    <ShopDialog key={viewer.staffId} open={shop} staffId={viewer.staffId} onClose={() => onShop?.(false)}
+      onCreateTicket={canCompose ? () => { onShop?.(false); composer.show(); } : undefined} />
     {legacyToolsEnabled && <Dialog open={nav.health} onOpenChange={nav.setHealth} title={t("healthTitle")} description={t("healthDescription")}>
       {nav.health && <Suspense fallback={toolLoading}><StaffHealth /></Suspense>}
     </Dialog>}

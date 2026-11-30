@@ -1,15 +1,19 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import type { ShopProgress } from "../../../shared/shop-contracts";
+import type { CatalogueItem } from "../../../shared/shop-rules";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import { CharacterPicker } from "./character-picker";
 import { LevelUpBanner } from "./level-up-banner";
+import { ItemSwitch, Wardrobe } from "./out-switch";
 import { RoomDetailSheet } from "./room-detail";
 import { areaStatus, useShopCopy } from "./shop-copy";
 import { ShopScene } from "./shop-scene";
-import { acknowledgeBanner, areaStates, currentBanner, levelPercent, NEW_RUN, roomDetail, storeTier, type MapArea, type RoomItem } from "./shop-view";
+import { acknowledgeBanner, areaStates, currentBanner, levelPercent, NEW_RUN, roomDetail, storeTier, type MapArea } from "./shop-view";
+import { StoreDialog } from "./store-dialog";
+import { itemHome, storeTabFor, type StaleCode, type StoreActions, type StoreFailure, type StoreTab } from "./store-view";
 
 export type ShopPageProps = {
   progress: ShopProgress;
@@ -19,10 +23,15 @@ export type ShopPageProps = {
   onCreateTicket?: () => void;
   /** Closes the shop. */
   onGoToTickets: () => void;
-  /** The Store button, placed in the top bar before Character. */
-  store?: ReactNode;
-  /** Per-item controls in room detail, such as Out / Put away. */
-  itemAction?: (row: RoomItem) => ReactNode;
+  /** Lamp Post Supply: buying, Out / Put away and token swaps. Without it the shop has no store. */
+  store?: {
+    staffId: string;
+    actions: StoreActions;
+    stale: StaleCode | null;
+    onFailure: (failure: StoreFailure) => void;
+    pendingOut: ReadonlyMap<string, boolean>;
+    setItemOut: (args: Parameters<StoreActions["setOut"]>[0]) => Promise<void>;
+  };
 };
 
 /** The shutter shows down for a moment before a level-up rolls it up. */
@@ -35,7 +44,7 @@ function TokenIcon() {
   return <svg viewBox="0 0 12 12" className="size-4" aria-hidden><circle cx="6" cy="6" r="5.5" fill="none" stroke="#b3abd6" strokeWidth="1" /><circle cx="6" cy="6" r="2.2" fill="#b3abd6" /></svg>;
 }
 
-export function ShopPage({ progress, onSetCharacter, onMarkSeen, onCreateTicket, onGoToTickets, store, itemAction }: ShopPageProps) {
+export function ShopPage({ progress, onSetCharacter, onMarkSeen, onCreateTicket, onGoToTickets, store }: ShopPageProps) {
   const { copy } = useShopCopy();
   const [room, setRoom] = useState<{ area: MapArea; open: boolean } | null>(null);
   const [picker, setPicker] = useState(progress.characterId === null);
@@ -71,6 +80,19 @@ export function ShopPage({ progress, onSetCharacter, onMarkSeen, onCreateTicket,
   const owed = progress.bolts < 0;
   const openRoom = (area: MapArea) => setRoom({ area, open: true });
   const openPicker = () => { setPickerKey(key => key + 1); setPicker(true); };
+  // The store opens once the shop is open: the supply vehicle and the Store button, and the cabinet and jar for tokens.
+  const [storeTab, setStoreTab] = useState<StoreTab | null>(null);
+  const hasStore = store !== undefined && progress.opened;
+  const openArea = (area: MapArea) => {
+    const tab = hasStore ? storeTabFor(area) : null;
+    if (tab) setStoreTab(tab); else openRoom(area);
+  };
+  const showItem = (item: CatalogueItem) => {
+    setStoreTab(null);
+    const home = itemHome(item, progress);
+    if (home.kind === "character") openPicker(); else openRoom(home.area);
+  };
+  const detail = room && roomDetail(progress, room.area);
 
   return <div className="flex flex-col gap-4">
     <div className="flex flex-col gap-3 rounded-xl bg-[#17142e] p-3 text-[#f1ecfc] sm:flex-row sm:items-center sm:gap-4">
@@ -88,7 +110,7 @@ export function ShopPage({ progress, onSetCharacter, onMarkSeen, onCreateTicket,
         </span>
         <span className="inline-flex items-center gap-1.5 text-[#b3abd6]"><TokenIcon />{copy.tokens(progress.tokens)}</span>
         <div className="ml-auto flex gap-2 font-sans">
-          {store}
+          {hasStore && <Button type="button" variant="outline" className="min-h-11 border-white/20 bg-transparent text-[#f1ecfc] hover:bg-white/10 hover:text-[#f1ecfc]" onClick={() => setStoreTab("sale")}>{copy.store}</Button>}
           <Button type="button" variant="outline" className="min-h-11 border-white/20 bg-transparent text-[#f1ecfc] hover:bg-white/10 hover:text-[#f1ecfc]" onClick={openPicker}>{copy.character}</Button>
         </div>
       </div>
@@ -100,7 +122,7 @@ export function ShopPage({ progress, onSetCharacter, onMarkSeen, onCreateTicket,
           <LevelUpBanner moment={moment} index={banner.index} total={banner.total} onNext={() => acknowledge(false)} onSkipAll={() => acknowledge(true)} />
         </div>}
       </div>
-      <ShopScene progress={progress} shownLevel={shownLevel} onOpenArea={openRoom} />
+      <ShopScene progress={progress} shownLevel={shownLevel} onOpenArea={openArea} onOpenTokens={hasStore ? () => setStoreTab("tokens") : undefined} />
     </div>
 
     {!progress.opened && <section aria-labelledby="shop-closed" className="flex flex-col gap-3 rounded-xl border p-4">
@@ -120,7 +142,7 @@ export function ShopPage({ progress, onSetCharacter, onMarkSeen, onCreateTicket,
       <ul className="divide-y divide-border/60 overflow-hidden rounded-xl border">
         {rows.map(row => <li key={row.area}>
           <button type="button" className="flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left hover:bg-field focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-            onClick={() => openRoom(row.area)}>
+            onClick={() => openArea(row.area)}>
             <span className="min-w-0 flex-1 sm:flex sm:items-baseline sm:gap-3">
               <span className="block font-medium">{copy.areas[row.area]}</span>
               <span className={cn("block text-sm", row.open ? "text-primary" : "text-muted-foreground")}>{areaStatus(copy, row, tier)}</span>
@@ -131,8 +153,15 @@ export function ShopPage({ progress, onSetCharacter, onMarkSeen, onCreateTicket,
       </ul>
     </section>
 
-    {room && <RoomDetailSheet open={room.open} onOpenChange={open => setRoom({ ...room, open })}
-      detail={roomDetail(progress, room.area)} tier={tier} itemAction={itemAction} />}
-    <CharacterPicker key={pickerKey} open={picker} onOpenChange={setPicker} current={progress.characterId} onSave={onSetCharacter} />
+    {room && detail && <RoomDetailSheet open={room.open} onOpenChange={open => setRoom({ ...room, open })} detail={detail} tier={tier}
+      itemAction={store && (row => <ItemSwitch row={row} progress={progress} roomOpen={detail.open} pending={store.pendingOut.get(row.item.itemId)} onSetOut={store.setItemOut} />)}>
+      {hasStore && detail.items.some(row => !row.owned) && <Button type="button" size="touch" variant="outline" className="self-start"
+        onClick={() => { setRoom({ ...room, open: false }); setStoreTab("sale"); }}>{copy.viewInStore}</Button>}
+    </RoomDetailSheet>}
+    <CharacterPicker key={pickerKey} open={picker} onOpenChange={setPicker} current={progress.characterId} onSave={onSetCharacter}>
+      {store && <Wardrobe progress={progress} pending={store.pendingOut} onSetOut={store.setItemOut} />}
+    </CharacterPicker>
+    {store && <StoreDialog staffId={store.staffId} tab={storeTab} onTabChange={setStoreTab} onClose={() => setStoreTab(null)} progress={progress}
+      actions={store.actions} stale={store.stale} onFailure={store.onFailure} onShow={showItem} />}
   </div>;
 }

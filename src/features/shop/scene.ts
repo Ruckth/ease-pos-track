@@ -16,20 +16,21 @@ export type ScenePlace = {
   clip?: Box;
 };
 
-/** A bay: the shutter and furnished clip cover the painted bay; the button may start further right. */
-const bay = (left: number, right: number, hitLeft = left): ScenePlace => {
+/** A bay: the shutter and furnished clip cover the painted bay; the button may be narrower. */
+const bay = (left: number, right: number, hit: Partial<Box> = {}): ScenePlace => {
   const box = { top: 31, bottom: 19.5, left, right };
-  return { hit: { ...box, left: hitLeft }, clip: box, tag: { top: 33.5, left: left + 1.3 } };
+  return { hit: { ...box, ...hit }, clip: box, tag: { top: 33.5, left: left + 1.3 } };
 };
 
 /**
  * Positions measured on paintings 16 and 18. Hit areas never overlap, and each is at least
- * 44 px on a 390 px phone (a 358 px scene), so the CSS minimum never pushes one into another.
+ * 44 px on a 390 px phone. The Arcade may need the CSS minimum when a scrollbar takes space.
  */
 export const SCENE: Record<MapArea, ScenePlace> = {
   street: { hit: { top: 80.5, right: 0, bottom: 0, left: 78 }, tag: { top: 87, right: 2.5 } },
-  arcade: { hit: { top: 60, right: 87, bottom: 19.5, left: 0 }, tag: { top: 71, left: 1.5 } },
-  front_desk: bay(10.3, 62.6, 13),
+  arcade: { hit: { top: 60, right: 87.4, bottom: 19.5, left: 0 }, tag: { top: 71, left: 1.5 } },
+  // Stack the Front desk and jar targets so both stay 44 px wide on narrow scenes.
+  front_desk: bay(10.3, 62.6, { bottom: 44.5 }),
   workbench: bay(37.4, 27.4),
   parts_room: bay(72.6, 6.3),
   sidewalk: { hit: { top: 80.5, right: 22, bottom: 0, left: 0 } },
@@ -40,8 +41,20 @@ export const SCENE: Record<MapArea, ScenePlace> = {
 export const SIDEWALK_SPOTS: readonly Box[] = [18, 41, 64].map(left => ({ top: 82.5, bottom: 13, left, right: 100 - left - 7 }));
 
 /**
+ * The token jar on the right end of the Front desk counter. It opens the Arcade tokens tab.
+ * Its button sits below the Front desk's, and its count is drawn
+ * inside the button, so neither can spill onto another area.
+ */
+export const JAR: Pick<ScenePlace, "hit"> = { hit: { top: 55.5, right: 62.6, bottom: 19.5, left: 20.5 } };
+
+/** Stand-in colours for cabinet things that are out, drawn on the cabinet's tag until their sprites ship. */
+export const CABINET_ACCENTS: Record<string, string> = {
+  "cabinet-paint-sunset": "#ff7a59", "marquee-light": "#ffe2a6", "high-score-board": "#5fd4b0",
+};
+
+/**
  * Real art drops in here: one entry per sprite, in 1536x1024 painting pixels.
- * Keys: `item:<itemId>`, `shutter:<area>`, `area:<area>`, `character:<preset>:<skin>`.
+ * Keys: `item:<itemId>`, `shutter:<area>`, `area:<area>`, `character:<preset>:<skin>`, `jar:<0-3>` (fill stage).
  * The scene draws a sprite when its entry exists, otherwise the CSS stand-in.
  */
 export type Sprite = { src: string; x: number; y: number; w: number; h: number };

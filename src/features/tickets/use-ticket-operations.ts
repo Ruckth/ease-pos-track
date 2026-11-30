@@ -1,4 +1,5 @@
 import { useRouter } from "@tanstack/react-router";
+import { APP_PATHS } from "@/lib/app-routes";
 import { localizeError, useI18n } from "@/lib/i18n";
 import { toast } from "sonner";
 import { useShopRewardReader } from "@/features/shop/adapters/reward-reader";
@@ -20,6 +21,6 @@ export function useTicketOperations() {
   const read = useShopRewardReader();
   const router = useRouter();
   // The shop is a dialog over the workspace, so keep the workspace's search.
-  const openShop = () => void router.navigate({ href: `/staff/shop${router.state.location.searchStr}`, state: true, resetScroll: false });
+  const openShop = () => void router.navigate({ to: APP_PATHS.staffShop, search: true, state: true, resetScroll: false });
   return ticketOperations(adapter, operationNotices(t, { read, copy: rewardCopy[language], openShop }));
 }
