@@ -1,7 +1,7 @@
 import { lazy, Suspense } from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { useI18n } from "@/lib/i18n";
-import { useShopActions, useShopProgress } from "./adapters/convex";
+import { useShopActions, useShopProgress, useShopStoreActions } from "./adapters/convex";
 import { LevelChip } from "./level-chip";
 import { useShopCopy } from "./shop-copy";
 
@@ -18,13 +18,14 @@ export function ShopChip({ onOpen }: { onOpen: () => void }) {
 export function ShopDialog({ onClose, onCreateTicket }: { onClose: () => void; onCreateTicket?: () => void }) {
   const progress = useShopProgress();
   const actions = useShopActions();
+  const store = useShopStoreActions();
   const { copy } = useShopCopy();
   const { t } = useI18n();
   const loading = <p role="status" className="text-sm text-muted-foreground">{t("syncing")}</p>;
   return <Dialog open placement="fullscreen" onOpenChange={onClose} title={copy.title}>
     {progress === undefined ? loading : progress === null ? <p>{copy.unavailable}</p> : <Suspense fallback={loading}>
       <ShopPage progress={progress} onCreateTicket={onCreateTicket} onGoToTickets={onClose}
-        onSetCharacter={characterId => actions.setCharacter({ characterId })} onMarkSeen={level => actions.markSeen({ level })} />
+        onSetCharacter={characterId => actions.setCharacter({ characterId })} onMarkSeen={level => actions.markSeen({ level })} store={store} />
     </Suspense>}
   </Dialog>;
 }

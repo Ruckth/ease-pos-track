@@ -12,3 +12,12 @@ export function useShopActions() {
     markSeen: useMutation(api.shop.markSeen),
   };
 }
+
+/** Lamp Post Supply: buy, put out or away, and swap Bolts for Arcade tokens. */
+export function useShopStoreActions() {
+  return {
+    purchase: useMutation(api.shop_store.purchase),
+    setOut: useMutation(api.shop_store.setOut),
+    exchangeTokens: useMutation(api.shop_store.exchangeTokens),
+  };
+}
