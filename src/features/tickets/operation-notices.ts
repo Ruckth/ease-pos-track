@@ -1,0 +1,62 @@
+import type { ExternalToast } from "sonner";
+import type { StatusReward } from "../../../shared/shop-contracts";
+import type { RewardCopy } from "../shop/reward-copy";
+import { rewardLine } from "../shop/reward-line";
+import type { OperationMessage, OperationNotices, StatusDetail } from "./operations";
+
+/** Reads the signed-in staff member's own shop reward for one status transition. */
+export type RewardNotices = {
+  read: (detail: StatusDetail) => Promise<StatusReward | null>;
+  copy: RewardCopy;
+  openShop: () => void;
+};
+
+/** The sonner calls the notices make; tests pass a recorder. */
+export type Toaster = {
+  success: (title: string, options?: ExternalToast) => unknown;
+  error: (title: string) => unknown;
+};
+
+export type NoticeWords = { message: (message: OperationMessage) => string; undo: string; failure: (error: unknown) => string };
+
+// One toast per transition, so a late reward never lands on another change's notice.
+export const statusToastId = (detail: StatusDetail) => `ticket-status-${detail.ticketId}-${detail.version}`;
+
+const readLine = (reward: RewardNotices, detail: StatusDetail) =>
+  reward.read(detail).then(result => rewardLine(result, reward.copy), () => null);
+
+/**
+ * Success notices with an Undo bound to the exact change that produced them. A status change
+ * gets its shop reward line when the read returns, but only while its toast is still showing:
+ * a toast that was dismissed, closed itself or was undone is never brought back. After Undo,
+ * a reversal for the recipient appears as its own "Status undone" toast.
+ */
+export function createOperationNotices(toaster: Toaster, words: NoticeWords, reward?: RewardNotices): OperationNotices {
+  return {
+    success: (message, reference, undo, detail) => {
+      const title = `${reference} · ${words.message(message)}`;
+      let showing = true;
+      const end = () => { showing = false; };
+      const options: ExternalToast = {
+        id: detail && statusToastId(detail), onDismiss: end, onAutoClose: end,
+        action: undo && { label: words.undo, onClick: () => {
+          end();
+          void undo().then(after => {
+            if (!reward || !detail || !after) return;
+            const undone = { ticketId: detail.ticketId, version: after.version };
+            void readLine(reward, undone).then(line => {
+              if (line) toaster.success(`${reference} · ${reward.copy.statusUndone}`, { id: statusToastId(undone), description: line.text });
+            });
+          }, error => toaster.error(`${reference} · ${words.failure(error)}`));
+        } },
+      };
+      toaster.success(title, options);
+      if (!reward || !detail) return;
+      void readLine(reward, detail).then(line => {
+        if (!line || !showing) return;
+        toaster.success(title, { ...options, description: line.text,
+          cancel: line.seeShop ? { label: reward.copy.seeShop, onClick: reward.openShop } : undefined });
+      });
+    },
+  };
+}
