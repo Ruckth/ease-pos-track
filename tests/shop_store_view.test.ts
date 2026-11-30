@@ -165,6 +165,25 @@ test("unknown outcomes and different intents keep independent IDs until a defini
   assert.deepEqual(sent, ["id-1", "id-2", "id-1", "id-2", "id-3"]);
 });
 
+test("a swap refused for insufficient Bolts clears the pending request and the next swap gets a fresh ID", async () => {
+  const storage = tabStorage();
+  let n = 0;
+  const book = requestBook(() => storage, () => `id-${++n}`);
+  const intent = staffIntent("tokens:5");
+  const sent: string[] = [];
+
+  await book.send(intent, 1, ({ requestId }) => {
+    sent.push(requestId);
+    return refused("NOT_ENOUGH_BOLTS")();
+  });
+  assert.equal(book.has(intent), false);
+  await book.send(intent, 1, ({ requestId }) => {
+    sent.push(requestId);
+    return ok();
+  });
+  assert.deepEqual(sent, ["id-1", "id-2"]);
+});
+
 test("a failed storage write prevents a charge, including when reloading a pending request", async () => {
   const storage = tabStorage();
   const intent = staffIntent("tokens:5");
@@ -204,13 +223,22 @@ test("failures say whether to reload and whether the request ID survives", () =>
   assert.deepEqual(storeFailure({ data: { code: "CATALOGUE_CHANGED" } }), { code: "CATALOGUE_CHANGED", reload: true, keepRequest: false });
   assert.deepEqual(storeFailure({ data: { code: "RATE_CHANGED" } }), { code: "RATE_CHANGED", reload: true, keepRequest: false });
   assert.deepEqual(storeFailure({ data: { code: "REQUEST_ID_CONFLICT" } }), { code: "REQUEST_ID_CONFLICT", reload: false, keepRequest: false });
-  assert.deepEqual(storeFailure({ data: { code: "NOT_ENOUGH_BOLTS" } }), { code: "NOT_ENOUGH_BOLTS", reload: false, keepRequest: true });
   assert.deepEqual(storeFailure({ data: { code: "INVALID_AMOUNT" } }), { code: "INVALID_AMOUNT", reload: false, keepRequest: false });
-  // Offline or unknown: keep the ID so a retry can't buy twice.
-  assert.deepEqual(storeFailure(new TypeError("Failed to fetch")), { code: null, reload: false, keepRequest: true });
-  // A code the shop has no words for still reads as a refusal, and a refused request ID is replaced.
-  assert.deepEqual(storeFailure({ data: { code: "INTERNAL_ERROR" } }), { code: "OTHER", reload: false, keepRequest: true });
-  assert.deepEqual(storeFailure({ data: { code: "STAFF_ONLY" } }), { code: "OTHER", reload: false, keepRequest: true });
+  for (const [raw, code, keepRequest] of [
+    ["SHOP_CLOSED", "SHOP_CLOSED", false],
+    ["ITEM_UNAVAILABLE", "ITEM_UNAVAILABLE", false],
+    ["ITEM_LOCKED", "ITEM_LOCKED", false],
+    ["ITEM_OWNED", "ITEM_OWNED", false],
+    ["NOT_ENOUGH_BOLTS", "NOT_ENOUGH_BOLTS", false],
+    ["NOT_ENOUGH_TOKENS", "NOT_ENOUGH_TOKENS", false],
+    ["NAMED_STAFF_REQUIRED", "NAMED_STAFF_REQUIRED", true],
+    ["INTERNAL_ERROR", "OTHER", true],
+    ["STAFF_ONLY", "OTHER", true],
+    [null, null, true],
+  ] as const) {
+    const error = raw === null ? new TypeError("Failed to fetch") : { data: { code: raw } };
+    assert.deepEqual(storeFailure(error), { code, reload: false, keepRequest });
+  }
   for (const code of ["REQUIRED_REQUEST_ID", "REQUEST_ID_TOO_LONG", "INVALID_REQUEST_ID"]) {
     assert.deepEqual(storeFailure({ data: { code } }), { code: "OTHER", reload: false, keepRequest: false });
   }
