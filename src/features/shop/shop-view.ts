@@ -110,6 +110,28 @@ export function pendingMoments(progress: ShopProgress, seenLevel = progress.seen
   }));
 }
 
+/** Level-up banners acknowledged during this visit: the highest level and how many. */
+export type BannerRun = { playedTo: number; done: number };
+export const NEW_RUN: BannerRun = { playedTo: 0, done: 0 };
+export type Banner = { moment: Moment; index: number; total: number; lastLevel: number };
+
+/** The banner to show: the oldest level-up acknowledged neither on the server nor in this visit. */
+export function currentBanner(progress: ShopProgress, run: BannerRun): Banner | null {
+  const moments = pendingMoments(progress, Math.max(progress.seenLevel, run.playedTo));
+  if (!moments.length) return null;
+  return { moment: moments[0], index: run.done, total: run.done + moments.length, lastLevel: moments[moments.length - 1].level };
+}
+
+/**
+ * "Nice" acknowledges this banner and "Skip all" every queued one. `seen` is saved
+ * at once, so closing the shop mid-queue never replays an acknowledged banner.
+ */
+export function acknowledgeBanner(banner: Banner, all: boolean): { run: BannerRun; seen: number; ended: boolean } {
+  const seen = all ? banner.lastLevel : banner.moment.level;
+  const ended = all || banner.index + 1 >= banner.total;
+  return { run: { playedTo: seen, done: ended ? 0 : banner.index + 1 }, seen, ended };
+}
+
 export function parseCharacter(id: string | null): Character | null {
   if (!id || !CHARACTER_ID.test(id)) return null;
   const [preset, skin] = id.split(":");

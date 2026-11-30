@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import type { ShopProgress } from "../../../shared/shop-contracts";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import { LevelUpBanner } from "./level-up-banner";
 import { RoomDetailSheet } from "./room-detail";
 import { areaStatus, useShopCopy } from "./shop-copy";
 import { ShopScene } from "./shop-scene";
-import { areaStates, levelPercent, pendingMoments, roomDetail, storeTier, type MapArea, type RoomItem } from "./shop-view";
+import { acknowledgeBanner, areaStates, currentBanner, levelPercent, NEW_RUN, roomDetail, storeTier, type MapArea, type RoomItem } from "./shop-view";
 
 export type ShopPageProps = {
   progress: ShopProgress;
@@ -40,30 +40,30 @@ export function ShopPage({ progress, onSetCharacter, onMarkSeen, onCreateTicket,
   const [room, setRoom] = useState<{ area: MapArea; open: boolean } | null>(null);
   const [picker, setPicker] = useState(progress.characterId === null);
   const [pickerKey, setPickerKey] = useState(0);
-  // Levels played in this visit, ahead of the server's seenLevel.
-  const [playedTo, setPlayedTo] = useState(0);
-  const seen = Math.max(progress.seenLevel, playedTo);
-  const moments = useMemo(() => pendingMoments(progress, seen), [progress, seen]);
-  const [step, setStep] = useState(-1);
-  const playing = moments.length > 0;
+  // Banners acknowledged in this visit, ahead of the server's seenLevel.
+  const [run, setRun] = useState(NEW_RUN);
+  const banner = currentBanner(progress, run);
+  const [started, setStarted] = useState(false);
+  const playing = banner !== null;
 
   useEffect(() => {
-    if (!playing || picker || step >= 0) return;
-    const timer = setTimeout(() => setStep(0), PLAY_DELAY_MS);
+    if (!playing || picker || started) return;
+    const timer = setTimeout(() => setStarted(true), PLAY_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [playing, picker, step]);
+  }, [playing, picker, started]);
 
-  // The queue can shrink while it plays, when an undo drops the level.
-  const index = Math.min(step, moments.length - 1);
-  const moment = playing && step >= 0 ? moments[index] : undefined;
-  const shownLevel = !playing ? progress.level : moment ? moment.level : Math.min(seen, progress.level);
-  const finish = () => {
+  const moment = started ? banner?.moment : undefined;
+  const shownLevel = !banner ? progress.level : moment ? moment.level : Math.min(banner.moment.level - 1, progress.level);
+  const acknowledge = (all: boolean) => {
+    if (!banner) return;
+    const next = acknowledgeBanner(banner, all);
+    setRun(next.run);
+    // A failed write only replays this banner on the next visit.
+    void onMarkSeen(next.seen).catch(() => undefined);
+    if (!next.ended) return;
     // Keep keyboard focus in the shop when the banner holding it goes away.
     if (document.activeElement?.closest("[data-shop-banner]")) requestAnimationFrame(() => document.querySelector<HTMLElement>('.shop-hit[tabindex="0"]')?.focus());
-    setPlayedTo(progress.level);
-    setStep(-1);
-    // A failed write only replays the banners on the next visit.
-    void onMarkSeen(progress.level).catch(() => undefined);
+    setStarted(false);
   };
 
   const rows = areaStates(progress);
@@ -96,9 +96,8 @@ export function ShopPage({ progress, onSetCharacter, onMarkSeen, onCreateTicket,
 
     <div>
       <div aria-live="polite" aria-atomic="true">
-        {moment && <div data-shop-banner className="mb-4">
-          <LevelUpBanner moment={moment} index={index} total={moments.length}
-            onNext={() => index + 1 < moments.length ? setStep(index + 1) : finish()} onSkipAll={finish} />
+        {moment && banner && <div data-shop-banner className="mb-4">
+          <LevelUpBanner moment={moment} index={banner.index} total={banner.total} onNext={() => acknowledge(false)} onSkipAll={() => acknowledge(true)} />
         </div>}
       </div>
       <ShopScene progress={progress} shownLevel={shownLevel} onOpenArea={openRoom} />

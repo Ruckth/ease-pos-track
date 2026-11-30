@@ -3,7 +3,8 @@ import test from "node:test";
 import { levelForExp, nextLevelAt, LEVELS, unlockedAreas } from "../shared/shop-rules";
 import type { ShopProgress } from "../shared/shop-contracts";
 import {
-  areaStates, chipState, characterId, levelPercent, MAP_AREAS, opensAt, parseCharacter, pendingMoments, roomDetail, storeTier,
+  acknowledgeBanner, areaStates, chipState, characterId, currentBanner, levelPercent, MAP_AREAS, NEW_RUN, opensAt, parseCharacter,
+  pendingMoments, roomDetail, storeTier,
 } from "../src/features/shop/shop-view";
 
 const DAY = 86_400_000;
@@ -132,6 +133,32 @@ test("level-ups play oldest first from the last seen level", () => {
   assert.deepEqual(pendingMoments(progress(80, { seenLevel: 4 }))[0], { level: 5, opens: [], gift: "Awning in four colours", ticketRef: null });
   // Seen beyond the current level (after an undo): nothing replays.
   assert.deepEqual(pendingMoments(progress(10, { seenLevel: 3 })), []);
+});
+
+test("each acknowledged banner is saved at once, so closing mid-queue never replays it", () => {
+  const p = progress(50, { seenLevel: 1 });
+  const first = currentBanner(p, NEW_RUN)!;
+  assert.deepEqual([first.moment.level, first.index, first.total], [2, 0, 3]);
+  const nice = acknowledgeBanner(first, false);
+  assert.deepEqual([nice.seen, nice.ended], [2, false]);
+  const second = currentBanner(p, nice.run)!;
+  assert.deepEqual([second.moment.level, second.index, second.total], [3, 1, 3]);
+  // The server catching up with the saved level changes nothing on screen.
+  assert.deepEqual(currentBanner({ ...p, seenLevel: 2 }, nice.run), second);
+  // Closed here and opened again: only the banners not yet acknowledged play.
+  const reopened = currentBanner({ ...p, seenLevel: 2 }, NEW_RUN)!;
+  assert.deepEqual([reopened.moment.level, reopened.index, reopened.total], [3, 0, 2]);
+});
+
+test("Skip all saves the newest level, and the last banner ends the run", () => {
+  const p = progress(50, { seenLevel: 1 });
+  const skip = acknowledgeBanner(currentBanner(p, NEW_RUN)!, true);
+  assert.deepEqual([skip.seen, skip.ended], [4, true]);
+  assert.equal(currentBanner(p, skip.run), null);
+  const last = acknowledgeBanner(currentBanner(progress(10, { seenLevel: 1 }), NEW_RUN)!, false);
+  assert.deepEqual(last, { run: { playedTo: 2, done: 0 }, seen: 2, ended: true });
+  assert.equal(currentBanner(progress(0, { opened: false, seenLevel: 0 }), NEW_RUN), null);
+  assert.equal(currentBanner(progress(30, { seenLevel: 3 }), NEW_RUN), null);
 });
 
 test("the street shows the cart, then the van at level 5 and the truck at level 10", () => {
