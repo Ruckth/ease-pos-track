@@ -1,0 +1,117 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { ExternalToast } from "sonner";
+import type { Id } from "../convex/_generated/dataModel";
+import type { StatusReward } from "../shared/shop-contracts";
+import { rewardCopy } from "../src/features/shop/reward-copy";
+import { createOperationNotices, type Toaster } from "../src/features/tickets/operation-notices";
+import { ticketOperations, type StatusDetail, type TicketAdapter } from "../src/features/tickets/operations";
+
+const ticketId = "ticket-1" as Id<"tickets">;
+const item = { _id: ticketId, version: 4, ticketNumber: 12, projectKey: "POS" };
+const award = (levelAfter = 2): StatusReward => ({ kind: "award", exp: 10, bolts: 10, levelBefore: 2, levelAfter });
+const reversal: StatusReward = { kind: "reversal", exp: -10, bolts: -10, levelBefore: 2, levelAfter: 2 };
+const settle = () => new Promise(resolve => setImmediate(resolve));
+const press = (button: ExternalToast["action"]) => (button as unknown as { onClick: () => void }).onClick();
+
+/** Status writes return version 5 and undo returns 6. Reward reads wait until the test answers them. */
+function harness() {
+  const toasts: { title: string; options?: ExternalToast }[] = [];
+  const toaster: Toaster = { success: (title, options) => toasts.push({ title, options }), error: title => toasts.push({ title }) };
+  const asked: StatusDetail[] = [];
+  const answers = new Map<number, (reward: StatusReward | null) => void>();
+  let shopOpened = 0;
+  const adapter = {
+    status: async () => ({ version: 5, eventId: "event-5" }),
+    undoStatus: async () => ({ version: 6 }),
+    edit: async () => ({ version: 5, eventId: "event-edit" }),
+  } as unknown as TicketAdapter;
+  const notices = createOperationNotices(toaster, { message: message => message, undo: "Undo", failure: () => "Failed" }, {
+    copy: rewardCopy.en,
+    openShop: () => { shopOpened++; },
+    read: detail => { asked.push(detail); return new Promise(resolve => answers.set(detail.version, resolve)); },
+  });
+  const answer = async (version: number, reward: StatusReward | null) => { answers.get(version)!(reward); await settle(); };
+  return { toasts, asked, answer, operations: ticketOperations(adapter, notices), shopOpened: () => shopOpened };
+}
+
+test("the reward is read for the version each write returned and joins that change's toast", async () => {
+  const h = harness();
+  await h.operations.status(item, "done");
+  assert.deepEqual(h.asked, [{ ticketId, version: 5 }]);
+  assert.deepEqual(h.toasts.map(toast => toast.options?.id), ["ticket-status-ticket-1-5"]);
+  await h.answer(5, award());
+  assert.equal(h.toasts.length, 2);
+  const [shown, updated] = h.toasts;
+  assert.deepEqual([updated.title, updated.options?.id, updated.options?.description], ["POS-0012 · statusUpdated", "ticket-status-ticket-1-5", "+10 EXP · +10 Bolts"]);
+  // The update keeps Undo and offers no shop link without a level-up.
+  assert.equal(updated.options?.action, shown.options?.action);
+  assert.equal(updated.options?.cancel, undefined);
+
+  press(updated.options?.action);
+  await settle();
+  assert.deepEqual(h.asked.at(-1), { ticketId, version: 6 });
+  await h.answer(6, reversal);
+  const undone = h.toasts.at(-1)!;
+  assert.deepEqual([undone.title, undone.options?.id, undone.options?.description], ["POS-0012 · Status undone", "ticket-status-ticket-1-6", "−10 EXP · −10 Bolts"]);
+  assert.equal(h.toasts.length, 3);
+});
+
+test("a level-up offers See your shop", async () => {
+  const h = harness();
+  await h.operations.status(item, "done");
+  await h.answer(5, award(3));
+  const cancel = h.toasts[1].options?.cancel as unknown as { label: string; onClick: () => void };
+  assert.equal(cancel.label, "See your shop");
+  cancel.onClick();
+  assert.equal(h.shopOpened(), 1);
+});
+
+test("an award that arrives after Undo was pressed is dropped", async () => {
+  const h = harness();
+  await h.operations.status(item, "done");
+  press(h.toasts[0].options?.action);
+  await settle();
+  await h.answer(5, award());
+  assert.equal(h.toasts.length, 1);
+  // The undo still reports the reversal on its own toast.
+  await h.answer(6, reversal);
+  assert.deepEqual(h.toasts.map(toast => toast.title), ["POS-0012 · statusUpdated", "POS-0012 · Status undone"]);
+});
+
+test("a toast that was dismissed or closed itself is never brought back", async () => {
+  for (const close of ["onDismiss", "onAutoClose"] as const) {
+    const h = harness();
+    await h.operations.status(item, "done");
+    // A Project switch dismisses every toast, which reaches onDismiss.
+    h.toasts[0].options![close]!(undefined as never);
+    await h.answer(5, award(3));
+    assert.equal(h.toasts.length, 1, close);
+  }
+});
+
+test("a staff member who was not paid sees no line, after the change or after Undo", async () => {
+  const h = harness();
+  await h.operations.status(item, "done");
+  await h.answer(5, null);
+  assert.equal(h.toasts.length, 1);
+  press(h.toasts[0].options?.action);
+  await settle();
+  await h.answer(6, null);
+  assert.equal(h.toasts.length, 1);
+});
+
+test("a failed read leaves the notice as it is, and other changes never read the shop", async () => {
+  const titles: string[] = [];
+  const notices = createOperationNotices({ success: title => titles.push(title), error: title => titles.push(`error: ${title}`) },
+    { message: message => message, undo: "Undo", failure: () => "Failed" },
+    { copy: rewardCopy.en, openShop: () => {}, read: () => Promise.reject(new Error("offline")) });
+  notices.success("statusUpdated", "POS-0012", undefined, { ticketId, version: 5 });
+  await settle();
+  assert.deepEqual(titles, ["POS-0012 · statusUpdated"]);
+
+  const h = harness();
+  await h.operations.edit(item, "Title", "Description");
+  assert.deepEqual(h.asked, []);
+  assert.equal(h.toasts[0].options?.id, undefined);
+});

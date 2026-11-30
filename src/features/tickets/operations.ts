@@ -17,7 +17,7 @@ type Functions = {
 };
 export type TicketAdapter = { [K in keyof Functions]: (args: FunctionArgs<Functions[K]>) => Promise<FunctionReturnType<Functions[K]>> };
 type TicketTarget = { _id: Id<"tickets">; version: number; ticketNumber: number; projectKey: string };
-type OperationMessage = "ticketUpdated" | "statusUpdated" | "urgencySaved" | "ticketArchived" | "ticketDeleted" | "ticketRestored" | "commentUpdated" | "commentDeleted" | "commentRestored";
+export type OperationMessage = "ticketUpdated" | "statusUpdated" | "urgencySaved" | "ticketArchived" | "ticketDeleted" | "ticketRestored" | "commentUpdated" | "commentDeleted" | "commentRestored";
 export class TicketOperationFailure extends Error {
   readonly data: { code: string };
   readonly disposition: "conflict" | "rejected" | "unknown";
@@ -29,23 +29,28 @@ export class TicketOperationFailure extends Error {
   }
 }
 
+/** The status transition a notice reports, so the shop can read the reward it paid. */
+export type StatusDetail = { ticketId: Id<"tickets">; version: number };
+export type OperationNotices = {
+  success: (message: OperationMessage, reference: string, undo?: () => Promise<{ version: number } | null>, detail?: StatusDetail) => void;
+};
+
 /** Captures the version of the user's intent. Conflicts are never silently retried. */
-export function ticketOperations(adapter: TicketAdapter, notices: {
-  success: (message: OperationMessage, reference: string, undo?: () => Promise<unknown>) => void;
-}) {
+export function ticketOperations(adapter: TicketAdapter, notices: OperationNotices) {
   async function run<T>(call: () => Promise<T>): Promise<T> {
     try { return await call(); } catch (error) { throw new TicketOperationFailure(error); }
   }
   const target = (item: TicketTarget) => ({ id: item._id, expectedVersion: item.version });
   const reference = (item: TicketTarget) => formatTicketNumber(item.ticketNumber, item.projectKey);
-  async function announce<T extends { version: number; eventId?: string | null }>(item: TicketTarget, call: () => Promise<T>, message: OperationMessage, undo: (result: T) => Promise<unknown>) {
+  async function announce<T extends { version: number; eventId?: string | null }>(item: TicketTarget, call: () => Promise<T>, message: OperationMessage, undo: (result: T) => Promise<{ version: number } | null>, detailed = false) {
     const result = await run(call);
-    if (result.eventId) notices.success(message, reference(item), () => run(() => undo(result)));
+    if (result.eventId) notices.success(message, reference(item), () => run(() => undo(result)),
+      detailed ? { ticketId: item._id, version: result.version } : undefined);
     return result;
   }
   return {
     edit: (item: TicketTarget, title: string, description: string) => announce(item, () => adapter.edit({ ...target(item), title, description }), "ticketUpdated", result => adapter.undoEdit({ eventId: result.eventId!, expectedVersion: result.version })),
-    status: (item: TicketTarget, status: TicketStatus) => announce(item, () => adapter.status({ ...target(item), status }), "statusUpdated", result => adapter.undoStatus({ eventId: result.eventId!, expectedVersion: result.version })),
+    status: (item: TicketTarget, status: TicketStatus) => announce(item, () => adapter.status({ ...target(item), status }), "statusUpdated", result => adapter.undoStatus({ eventId: result.eventId!, expectedVersion: result.version }), true),
     urgency: (item: TicketTarget, urgencyScore: number | undefined) => announce(item, () => adapter.urgency({ ...target(item), urgencyScore }), "urgencySaved", result => adapter.undoUrgency({ eventId: result.eventId!, expectedVersion: result.version })),
     async archive(item: TicketTarget, customer = false) {
       const result = await run(() => adapter.archive(target(item)));

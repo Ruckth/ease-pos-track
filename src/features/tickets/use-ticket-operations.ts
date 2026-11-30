@@ -1,21 +1,25 @@
+import { useRouter } from "@tanstack/react-router";
 import { localizeError, useI18n } from "@/lib/i18n";
 import { toast } from "sonner";
+import { useShopRewardReader } from "@/features/shop/adapters/reward-reader";
+import { rewardCopy } from "@/features/shop/reward-copy";
 import { useTicketAdapter } from "./adapter";
+import { createOperationNotices, type RewardNotices } from "./operation-notices";
 import { ticketOperations } from "./operations";
 
 type Translate = ReturnType<typeof useI18n>["t"];
 
 /** Success notices with an Undo bound to the exact change that produced them. */
-export function operationNotices(t: Translate): Parameters<typeof ticketOperations>[1] {
-  return {
-    success: (message, reference, undo) => toast.success(`${reference} · ${t(message)}`, undo ? {
-      action: { label: t("undo"), onClick: () => { void undo().catch(error => toast.error(`${reference} · ${localizeError(error, t)}`)); } },
-    } : undefined),
-  };
+export function operationNotices(t: Translate, reward?: RewardNotices) {
+  return createOperationNotices(toast, { message: t, undo: t("undo"), failure: error => localizeError(error, t) }, reward);
 }
 
 export function useTicketOperations() {
   const adapter = useTicketAdapter();
-  const { t } = useI18n();
-  return ticketOperations(adapter, operationNotices(t));
+  const { t, language } = useI18n();
+  const read = useShopRewardReader();
+  const router = useRouter();
+  // The shop is a dialog over the workspace, so keep the workspace's search.
+  const openShop = () => void router.navigate({ href: `/staff/shop${router.state.location.searchStr}`, state: true, resetScroll: false });
+  return ticketOperations(adapter, operationNotices(t, { read, copy: rewardCopy[language], openShop }));
 }
