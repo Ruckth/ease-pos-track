@@ -8,6 +8,7 @@ export const APP_PATHS = {
   /** Signed T3 kits link here (`settingsUrl`); keep both in step. */
   staffT3Settings: "/staff/settings/t3",
   staffLineSettings: "/staff/settings/line",
+  staffShop: "/staff/shop",
   customerHome: "/customer",
   customerLogin: "/customer/login",
   customerJoin: "/customer/join",
@@ -26,7 +27,7 @@ type AppRoute =
   | { page: "customer-login" }
   | { page: "customer-join" }
   | { page: "customer-recover" }
-  | { page: "staff-home"; settings?: "t3" | "line" }
+  | { page: "staff-home"; settings?: "t3" | "line" | "shop" }
   | { page: "customer-home" };
 
 export function homePathForRole(role: SessionRole) {
@@ -59,6 +60,7 @@ export function resolveAppRoute(pathname: string, session: RouteSession): AppRou
   }
   if (session === "staff" && path === APP_PATHS.staffLineSettings) return { page: "staff-home", settings: "line" };
   if (session === "staff" && path === APP_PATHS.staffT3Settings) return { page: "staff-home", settings: "t3" };
+  if (session === "staff" && path === APP_PATHS.staffShop) return { page: "staff-home", settings: "shop" };
   if (session === "staff" || session === "customer") {
     const home = homePathForRole(session);
     if (path !== home) return { page: "redirect", to: home };
@@ -83,6 +85,7 @@ export function resolveAppRoute(pathname: string, session: RouteSession): AppRou
       return { page: "redirect", to: APP_PATHS.customerLogin };
     case APP_PATHS.staffT3Settings:
     case APP_PATHS.staffLineSettings:
+    case APP_PATHS.staffShop:
       return { page: "redirect", to: APP_PATHS.staffLogin };
     default:
       return { page: "unavailable" };

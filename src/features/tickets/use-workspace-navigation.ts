@@ -54,7 +54,8 @@ export function useWorkspaceNavigation(role: "staff" | "customer", defaultView: 
     const current = router.state.location;
     const to = role === "customer" ? APP_PATHS.customerHome :
       current.pathname === APP_PATHS.staffLineSettings ? APP_PATHS.staffLineSettings :
-      current.pathname === APP_PATHS.staffT3Settings ? APP_PATHS.staffT3Settings : APP_PATHS.staffHome;
+      current.pathname === APP_PATHS.staffT3Settings ? APP_PATHS.staffT3Settings :
+      current.pathname === APP_PATHS.staffShop ? APP_PATHS.staffShop : APP_PATHS.staffHome;
     const previous = workspaceSearch(role, current.search);
     const next = change(previous);
     if (next === previous && options?.privateQuery === undefined) return;

@@ -110,7 +110,7 @@ export function architectureErrors(root: string, sources: Map<string, string>, a
         if (from.startsWith("convex/") && from !== "convex/functions.ts" && !edge.typeOnly && /^convex\/_generated\/server\./.test(to)) rule = "registration constructor";
         // Raw generic constructors are never imported outside the policy module.
         if (from.startsWith("convex/") && from !== "convex/functions.ts" && edge.spec === "convex/server" && !edge.typeOnly && /\b(?:query|mutation|action|httpAction|internalQuery|internalMutation|internalAction)Generic\b/.test(source)) rule = "registration constructor";
-        if (!resolved && (edge.spec.startsWith("#") || !/\.(css|svg|png)$/.test(edge.spec)
+        if (!resolved && (edge.spec.startsWith("#") || !/\.(css|svg|png|webp)$/.test(edge.spec)
           && (edge.spec.startsWith(".") || Object.keys(aliases).some(alias => edge.spec.startsWith(alias.replace(/\*$/, "")))))) rule = "unresolved import";
         if (rule) errors.push(`${from} -> ${to}: ${rule}`);
       }
