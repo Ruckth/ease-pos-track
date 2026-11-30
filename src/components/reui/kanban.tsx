@@ -13,6 +13,7 @@ import {
 import { mergeProps } from "@base-ui/react/merge-props"
 import { useRender } from "@base-ui/react/use-render"
 import type {
+  CollisionDetection,
   DragCancelEvent,
   DragEndEvent,
   DragOverEvent,
@@ -28,6 +29,8 @@ import {
   KeyboardSensor,
   MeasuringStrategy,
   MouseSensor,
+  pointerWithin,
+  rectIntersection,
   TouchSensor,
   useSensor,
   useSensors,
@@ -137,6 +140,17 @@ const TOUCH_SENSOR_OPTIONS = {
 const KEYBOARD_SENSOR_OPTIONS = {
   coordinateGetter: sortableKeyboardCoordinates,
 }
+/**
+ * Drop on what is under the pointer. The dragged rectangle can sit mostly over
+ * a neighbouring lane (the handle is near the card's edge and the overlay is
+ * narrower than the card), so rectangle overlap alone picks the wrong lane.
+ * Keyboard drags have no pointer and fall back to rectangle overlap.
+ */
+export const pointerFirstCollision: CollisionDetection = (args) => {
+  const underPointer = pointerWithin(args)
+  return underPointer.length > 0 ? underPointer : rectIntersection(args)
+}
+
 const MEASURING_CONFIG = {
   droppable: { strategy: MeasuringStrategy.Always },
 }
@@ -178,6 +192,12 @@ interface KanbanRootProps<T> extends Omit<
   onDragCancel?: (event: DragCancelEvent) => void
   accessibility?: React.ComponentProps<typeof DndContext>["accessibility"]
   modifiers?: Modifiers
+  /**
+   * How a drop picks its target. Defaults to dnd-kit's rectangle overlap. Item-only
+   * boards can pass `pointerFirstCollision`; column reordering and `onValueCommit`
+   * previews expect lane-level targets, so they keep the default.
+   */
+  collisionDetection?: CollisionDetection
 }
 
 function Kanban<T>({
@@ -195,6 +215,7 @@ function Kanban<T>({
   onDragCancel,
   accessibility,
   modifiers,
+  collisionDetection,
   ...props
 }: KanbanRootProps<T>) {
   const columns = value
@@ -595,6 +616,7 @@ function Kanban<T>({
         sensors={sensors}
         modifiers={modifiers}
         accessibility={accessibility}
+        collisionDetection={collisionDetection}
         measuring={MEASURING_CONFIG}
         onDragStart={handleDragStart}
         onDragOver={handleDragOver}
