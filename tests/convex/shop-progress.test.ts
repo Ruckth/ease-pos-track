@@ -98,6 +98,21 @@ test("transitionReward returns only the caller's own entry: the award, then the 
   expect(await s.reward(TOKEN.owner, unassigned, nobody.version)).toBeNull();
 });
 
+test("a Ticket the caller can no longer read is not named and its reward line is hidden", async () => {
+  const f = await routingFixture();
+  const s = shop(f);
+  const ticketId = await f.create("Soon purged", TOKEN.owner);
+  await s.assign(ticketId, STAFF.primary);
+  const resolved = await s.status(ticketId, "done");
+  expect((await s.progress(TOKEN.primary))!.openings.at(-1)).toMatchObject({ areaId: "workbench", ticketRef: expect.any(String) });
+
+  await f.t.run(ctx => ctx.db.patch(ticketId, { lifecycle: "purging" }));
+  expect(await s.reward(TOKEN.primary, ticketId, resolved.version)).toBeNull();
+  const progress = (await s.progress(TOKEN.primary))!;
+  expect(progress.openings.map(opening => opening.ticketRef)).toEqual([null, null, null, null]);
+  expect(progress).toMatchObject({ exp: 10, bolts: 10, level: 2 });
+});
+
 test("setCharacter accepts only the known looks and works before the shop opens", async () => {
   const f = await routingFixture();
   const s = shop(f);

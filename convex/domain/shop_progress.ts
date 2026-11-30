@@ -2,16 +2,19 @@
 
 import type { Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import type { Actor } from "../authz";
 import {
   CATALOGUE_VERSION, LEVEL_VERSION, LEVELS, RATE_VERSION, levelForExp, nextLevelAt, unlockedAreas,
 } from "../../shared/shop-rules";
 import { CHARACTER_ID, type ShopProgress, type StatusReward } from "../../shared/shop-contracts";
 import { formatTicketNumber } from "../../shared/ticket-numbers";
+import { readableTicket } from "./operations";
 import { readProfile, readWallet } from "./shop_rewards";
 
 type ShopDb = QueryCtx | MutationCtx;
+type ShopActor = Actor<Id<"customers">>;
 
-export async function readProgress(ctx: ShopDb, staffId: Id<"staff">): Promise<ShopProgress> {
+export async function readProgress(ctx: ShopDb, actor: ShopActor, staffId: Id<"staff">): Promise<ShopProgress> {
   const [profile, wallet, inventory] = await Promise.all([
     readProfile(ctx, staffId),
     readWallet(ctx, staffId),
@@ -20,7 +23,8 @@ export async function readProgress(ctx: ShopDb, staffId: Id<"staff">): Promise<S
   const opened = profile?.openedAt !== undefined;
   const level = levelForExp(wallet.exp);
   const openings = await Promise.all((profile?.openings ?? []).map(async ({ areaId, at, ticketId }) => {
-    const ticket = ticketId && await ctx.db.get(ticketId);
+    // Only a Ticket the caller can still read is named; purging or out-of-scope Tickets show no reference.
+    const ticket = ticketId && await readableTicket(ctx, actor, ticketId);
     return { areaId, at, ticketRef: ticket ? formatTicketNumber(ticket.ticketNumber, ticket.projectKey) : null };
   }));
   return {
@@ -34,8 +38,9 @@ export async function readProgress(ctx: ShopDb, staffId: Id<"staff">): Promise<S
 }
 
 /** The caller's own ledger entry for one Ticket transition, keyed by the version the write returned. */
-export async function readTransitionReward(ctx: ShopDb, staffId: Id<"staff">, ticketId: Id<"tickets">, version: number): Promise<StatusReward | null> {
-  const scope = await ctx.db.query("shopTicketRewards").withIndex("by_ticket", q => q.eq("ticketId", ticketId)).unique();
+export async function readTransitionReward(ctx: ShopDb, actor: ShopActor, staffId: Id<"staff">, ticketId: Id<"tickets">, version: number): Promise<StatusReward | null> {
+  if (!await readableTicket(ctx, actor, ticketId)) return null;
+  const scope = await ctx.db.query("shopTicketRewards").withIndex("by_ticket", q => q.eq("ticketId", ticketId)).first();
   const entry = scope && await ctx.db.query("shopRewardLedger")
     .withIndex("by_scope_transition", q => q.eq("scopeId", scope._id).eq("transitionVersion", version)).first();
   if (!entry || entry.staffId !== staffId) return null;

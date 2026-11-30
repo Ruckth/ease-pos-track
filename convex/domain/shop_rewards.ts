@@ -27,11 +27,11 @@ async function activeStaffId(ctx: ShopDb, staffId: string | undefined): Promise<
 }
 
 export async function readProfile(ctx: ShopDb, staffId: Id<"staff">): Promise<Doc<"shopProfiles"> | null> {
-  return await ctx.db.query("shopProfiles").withIndex("by_staff", q => q.eq("staffId", staffId)).unique();
+  return await ctx.db.query("shopProfiles").withIndex("by_staff", q => q.eq("staffId", staffId)).first();
 }
 
 async function walletRow(ctx: ShopDb, staffId: Id<"staff">) {
-  return await ctx.db.query("shopWallets").withIndex("by_staff", q => q.eq("staffId", staffId)).unique();
+  return await ctx.db.query("shopWallets").withIndex("by_staff", q => q.eq("staffId", staffId)).first();
 }
 
 export async function readWallet(ctx: ShopDb, staffId: Id<"staff">): Promise<ShopWallet> {
@@ -84,7 +84,7 @@ async function createdBy(ctx: MutationCtx, ticketId: Id<"tickets">) {
 }
 
 async function rewardScope(ctx: MutationCtx, ticketId: Id<"tickets">) {
-  const scope = await ctx.db.query("shopTicketRewards").withIndex("by_ticket", q => q.eq("ticketId", ticketId)).unique();
+  const scope = await ctx.db.query("shopTicketRewards").withIndex("by_ticket", q => q.eq("ticketId", ticketId)).first();
   if (scope) return scope;
   const id = await ctx.db.insert("shopTicketRewards", { ticketId, lastTransitionVersion: -1 });
   return (await ctx.db.get(id))!;
@@ -149,6 +149,6 @@ export async function recordStatusEdge(ctx: MutationCtx, input: StatusEdge): Pro
 
 /** A purge moves nothing: the reward keeps its amounts and loses its Ticket link. */
 export async function settlePurgedTicket(ctx: MutationCtx, ticketId: Id<"tickets">): Promise<void> {
-  const scope = await ctx.db.query("shopTicketRewards").withIndex("by_ticket", q => q.eq("ticketId", ticketId)).unique();
+  const scope = await ctx.db.query("shopTicketRewards").withIndex("by_ticket", q => q.eq("ticketId", ticketId)).first();
   if (scope) await ctx.db.patch(scope._id, { ticketId: undefined });
 }

@@ -109,6 +109,18 @@ test("Resolved pays the assignee in the same write, undo takes it back and Resol
   });
   expect(await s.ledger()).toHaveLength(3);
   expect(await s.wallet(STAFF.primary)).toEqual({ exp: 10, bolts: 10, tokens: 0 });
+
+  // A stale exit edge cannot take back the live award or rewind the transition version.
+  await f.t.run(async ctx => {
+    const doc = (await ctx.db.get(ticketId))!;
+    for (const version of [again.version, undone.version]) await recordStatusEdge(ctx, {
+      doc, before: { status: "done", lifecycle: "active" }, after: { status: "in_progress", lifecycle: "active", version },
+      author: { actorStaffId: s.staff(STAFF.owner) }, now: NOW,
+    });
+  });
+  expect(await s.ledger()).toHaveLength(3);
+  expect(await s.wallet(STAFF.primary)).toEqual({ exp: 10, bolts: 10, tokens: 0 });
+  expect(await s.scope(ticketId)).toMatchObject({ lastTransitionVersion: again.version, activeAwardId: ledger[2]._id });
 });
 
 test("reopening after the Bolts were spent leaves a debt; EXP never drops below zero", async () => {

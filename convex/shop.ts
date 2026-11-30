@@ -10,7 +10,7 @@ export const myProgress = staffQuery({
   name: "shop:myProgress", args: {},
   handler: async (ctx): Promise<ShopProgress | null> => {
     const staffId = await shopStaffId(ctx, ctx.session);
-    return staffId ? await readProgress(ctx, staffId) : null;
+    return staffId ? await readProgress(ctx, ctx.actor, staffId) : null;
   },
 });
 
@@ -18,7 +18,7 @@ export const transitionReward = staffQuery({
   name: "shop:transitionReward", args: { ticketId: v.id("tickets"), version: v.number() },
   handler: async (ctx, args): Promise<StatusReward | null> => {
     const staffId = await shopStaffId(ctx, ctx.session);
-    return staffId ? await readTransitionReward(ctx, staffId, args.ticketId, args.version) : null;
+    return staffId ? await readTransitionReward(ctx, ctx.actor, staffId, args.ticketId, args.version) : null;
   },
 });
 
