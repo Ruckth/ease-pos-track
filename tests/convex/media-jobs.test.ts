@@ -637,6 +637,37 @@ test("large audit histories renew leases and finish after lease expiry with an e
   })).rejects.toThrow("TICKET_UNAVAILABLE");
 });
 
+test("purging a Resolved Ticket unlinks its shop reward and leaves the ledger and wallet unchanged", async () => {
+  const f = await fixture();
+  const handle = await f.upload(0);
+  const ticketId = await f.t.mutation(api.tickets.createTicket, { token: f.alice, projectId: f.seed.projects[0].id, title: "Paid purge", description: "Fixture",
+    media: [], requestId: "shop-purge-request", uploadIntentId: handle.intentId, uploadIntentSecret: handle.secret });
+  const { staffId } = await whoami(f.t, f.staff);
+  await f.t.mutation(api.ticket_routing.assign, { token: f.staff, ticketId, assignee: staffId!, held: false, expectedVersion: 0 });
+  await f.t.mutation(api.tickets.updateTicketStatus, { token: f.staff, id: ticketId, status: "done", expectedVersion: 1 });
+  await f.t.mutation(api.tickets.archiveTicket, { token: f.staff, id: ticketId, expectedVersion: 2 });
+  await f.t.run(ctx => ctx.db.patch(ticketId, { archivedAt: Date.now() - ARCHIVE_RETENTION_MS }));
+  const shop = () => f.t.run(async ctx => ({
+    rewards: await ctx.db.query("shopTicketRewards").collect(),
+    ledger: await ctx.db.query("shopRewardLedger").collect(),
+    wallets: await ctx.db.query("shopWallets").collect(),
+  }));
+  const before = await shop();
+  expect(before).toMatchObject({ rewards: [{ ticketId }], ledger: [{ kind: "award", staffId }], wallets: [{ staffId, exp: 10, bolts: 10 }] });
+
+  await f.t.mutation(internal.retention.claimPurges, {});
+  const [pending] = await f.t.run(ctx => ctx.db.query("mediaJobs").collect());
+  const args = f.fence((await f.t.mutation(internal.retention.claim, { jobId: pending._id }))!);
+  await f.t.mutation(internal.retention.advance, args);
+  await f.t.mutation(internal.retention.advance, args);
+  expect(await f.t.run(ctx => ctx.db.get(ticketId))).toBeNull();
+
+  const { ticketId: _purged, ...unlinked } = before.rewards[0];
+  const after = await shop();
+  expect(after).toEqual({ ...before, rewards: [unlinked] });
+  expect(after.rewards[0]).not.toHaveProperty("ticketId");
+});
+
 test("both HTTP adapters share real authorization and malformed-input behavior and provide authorized queued progress", async () => {
   const f = await fixture();
   vi.stubEnv("MEDIA_CLEANUP_ENABLED", "");
