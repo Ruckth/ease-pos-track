@@ -13,6 +13,7 @@ import {
   KanbanItem,
   KanbanItemHandle,
   KanbanOverlay,
+  pointerFirstCollision,
 } from "@/components/reui/kanban";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { useExplorerCopy } from "@/lib/explorer-copy";
@@ -201,6 +202,8 @@ export function StaffBoard({ items, projectId, totals, pages, onSelect, onMoveCa
       onValueChange={() => undefined}
       getItemValue={(item) => item._id}
       accessibility={{ announcements, screenReaderInstructions: { draggable: s.dragInstructions } }}
+      // Tickets only move between lanes, so drop where the pointer is.
+      collisionDetection={pointerFirstCollision}
       onDragStart={(event) => {
         draggedRef.current = Object.values(columns).flat().find(row => row._id === event.active.id) ?? null;
         setDragFrom(draggedRef.current?.status ?? null);

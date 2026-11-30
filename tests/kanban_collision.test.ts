@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { rectIntersection, type ClientRect, type CollisionDetection } from "@dnd-kit/core";
 import { pointerFirstCollision } from "../src/components/reui/kanban";
@@ -31,4 +32,10 @@ test("without a pointer under any lane, the drop falls back to rectangle overlap
   assert.equal(first(pointerFirstCollision, args(null, rect(860, 1150, 200, 320))), "in_progress");
   // A pointer in the gap between lanes still resolves to the overlapped lane.
   assert.equal(first(pointerFirstCollision, args({ x: 846, y: 250 }, rect(700, 990, 200, 320))), "acknowledged");
+});
+
+test("the staff board uses pointer-first drops and the shared board passes the choice to dnd-kit", () => {
+  const source = (file: string) => readFileSync(new URL(`../src/components/${file}`, import.meta.url), "utf8");
+  assert.match(source("staff-board.tsx"), /collisionDetection=\{pointerFirstCollision\}/);
+  assert.match(source("reui/kanban.tsx"), /<DndContext[^>]*collisionDetection=\{collisionDetection\}/s);
 });
