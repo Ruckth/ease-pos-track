@@ -1,10 +1,18 @@
 import { v } from "convex/values";
-import type { ShopProgress, StatusReward } from "../shared/shop-contracts";
+import type { ShopChipProgress, ShopProgress, StatusReward } from "../shared/shop-contracts";
 import { staffMutation, staffQuery } from "./functions";
-import { markSeen as markLevelSeen, readProgress, readTransitionReward, setCharacter as chooseCharacter } from "./domain/shop_progress";
+import { markSeen as markLevelSeen, readChipProgress, readProgress, readTransitionReward, setCharacter as chooseCharacter } from "./domain/shop_progress";
 import { shopStaffId } from "./domain/shop_rewards";
 
 // Shops are private: every call reads or writes only the session's own named staff shop.
+
+export const myChipProgress = staffQuery({
+  name: "shop:myChipProgress", args: {},
+  handler: async (ctx): Promise<ShopChipProgress | null> => {
+    const staffId = await shopStaffId(ctx, ctx.session);
+    return staffId ? await readChipProgress(ctx, staffId) : null;
+  },
+});
 
 export const myProgress = staffQuery({
   name: "shop:myProgress", args: {},

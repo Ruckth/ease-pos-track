@@ -1,7 +1,7 @@
 import { lazy, Suspense, useRef, useState } from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { useI18n } from "@/lib/i18n";
-import { useShopActions, useShopProgress, useShopStoreActions } from "./adapters/convex";
+import { useShopActions, useShopChipProgress, useShopProgress, useShopStoreActions } from "./adapters/convex";
 import { LevelChip } from "./level-chip";
 import { useShopCopy } from "./shop-copy";
 import { staleStore, type StaleCode, type StoreActions, type StoreFailure } from "./store-view";
@@ -11,7 +11,7 @@ const ShopPage = lazy(() => import("./shop-page").then(module => ({ default: mod
 
 /** The nav chip. Nothing while loading or for a session without a named staff record. */
 export function ShopChip({ onOpen }: { onOpen: () => void }) {
-  const progress = useShopProgress();
+  const progress = useShopChipProgress();
   return progress ? <LevelChip progress={progress} onOpen={onOpen} /> : null;
 }
 

@@ -1,4 +1,4 @@
-import type { ShopProgress } from "../../../shared/shop-contracts";
+import type { ShopChipProgress } from "../../../shared/shop-contracts";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { useShopCopy } from "./shop-copy";
@@ -11,7 +11,7 @@ export function ShutterIcon({ className }: { className?: string }) {
 }
 
 /** The staff nav chip: a shutter and "Shop" while closed, then "Lv N" with an EXP bar. Never Bolts. */
-export function LevelChip({ progress, onOpen }: { progress: ShopProgress; onOpen: () => void }) {
+export function LevelChip({ progress, onOpen }: { progress: ShopChipProgress; onOpen: () => void }) {
   const { copy } = useShopCopy();
   const chip = chipState(progress);
   // No aria-label: the accessible name starts with the visible text, so voice control can say "Lv 2".
