@@ -1,19 +1,49 @@
 import { v } from "convex/values";
 import { ticketCustomerQueueGroup } from "../shared/ticket-state";
-import { internalJobMutation } from "./functions";
+import { internalJobMutation, internalJobQuery } from "./functions";
 
-/** Backfill after the optional field is live. Repeat with the returned cursor until isDone. */
+const BATCH_SIZE = 25;
+const MAX_BYTES = 1024 * 1024;
+
+/**
+ * Read-only audit before tightening `tickets.customerQueueGroup` in schema.ts.
+ * Repeat with the returned cursor until `isDone`; require `missing === 0` and
+ * `mismatched === 0` across all pages.
+ */
+export const audit = internalJobQuery({
+  name: "customer_queue_migration:audit",
+  args: { cursor: v.optional(v.string()) },
+  handler: async (ctx, { cursor }) => {
+    const { page, isDone, continueCursor } = await ctx.db.query("tickets")
+      .paginate({ cursor: cursor ?? null, numItems: BATCH_SIZE, maximumRowsRead: BATCH_SIZE, maximumBytesRead: MAX_BYTES });
+    let missing = 0;
+    let mismatched = 0;
+    for (const ticket of page) {
+      const expected = ticketCustomerQueueGroup(ticket.status);
+      if (ticket.customerQueueGroup === undefined) missing++;
+      else if (ticket.customerQueueGroup !== expected) mismatched++;
+    }
+    return { isDone, continueCursor, scanned: page.length, missing, mismatched };
+  },
+});
+
+/** Backfill missing or mismatched customerQueueGroup values. Repeat with the returned cursor until isDone. */
 export const backfill = internalJobMutation({
   name: "customer_queue_migration:backfill",
   args: { cursor: v.optional(v.string()) },
   handler: async (ctx, { cursor }) => {
     const { page, isDone, continueCursor } = await ctx.db.query("tickets")
-      .paginate({ cursor: cursor ?? null, numItems: 25, maximumRowsRead: 25, maximumBytesRead: 1024 * 1024 });
+      .paginate({ cursor: cursor ?? null, numItems: BATCH_SIZE, maximumRowsRead: BATCH_SIZE, maximumBytesRead: MAX_BYTES });
+    let missing = 0;
+    let mismatched = 0;
     for (const ticket of page) {
-      if (ticket.customerQueueGroup === undefined) {
-        await ctx.db.patch(ticket._id, { customerQueueGroup: ticketCustomerQueueGroup(ticket.status) });
+      const expected = ticketCustomerQueueGroup(ticket.status);
+      if (ticket.customerQueueGroup !== expected) {
+        if (ticket.customerQueueGroup === undefined) missing++;
+        else mismatched++;
+        await ctx.db.patch(ticket._id, { customerQueueGroup: expected });
       }
     }
-    return { isDone, continueCursor };
+    return { isDone, continueCursor, scanned: page.length, patched: missing + mismatched, missing, mismatched };
   },
 });

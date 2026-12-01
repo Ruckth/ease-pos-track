@@ -1,5 +1,7 @@
+import type { FunctionReturnType } from "convex/server";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { api, internal } from "../../convex/_generated/api";
+import type { Id } from "../../convex/_generated/dataModel";
 import { identityTest } from "./identity-harness";
 import { modules } from "./modules";
 
@@ -9,46 +11,213 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
-test("customer groups filter before pagination, with owner and Project scope during and after backfill", async () => {
+async function drainCustomerPages(
+  t: ReturnType<typeof identityTest>,
+  args: {
+    token: string;
+    projectId: Id<"projects">;
+    customerGroup?: "active" | "waiting" | "done";
+    legacyCustomerGroup?: boolean;
+    numItems?: number;
+  },
+) {
+  const rows: Array<{ _id: Id<"tickets">; ticketNumber: number; status: string }> = [];
+  let cursor: string | null = null;
+  let pages = 0;
+  for (;;) {
+    const result: FunctionReturnType<typeof api.tickets.pageTickets> = await t.query(api.tickets.pageTickets, {
+      token: args.token,
+      projectId: args.projectId,
+      lifecycle: "active" as const,
+      ...(args.customerGroup ? { customerGroup: args.customerGroup } : {}),
+      ...(args.legacyCustomerGroup ? { legacyCustomerGroup: true } : {}),
+      paginationOpts: { numItems: args.numItems ?? 20, cursor },
+    });
+    pages += 1;
+    rows.push(...result.page);
+    if (result.isDone) break;
+    cursor = result.continueCursor;
+  }
+  return { rows, pages };
+}
+
+async function runAudit(t: ReturnType<typeof identityTest>) {
+  let cursor: string | undefined;
+  let scanned = 0;
+  let missing = 0;
+  let mismatched = 0;
+  for (;;) {
+    const page = await t.query(internal.customer_queue_migration.audit, { cursor });
+    scanned += page.scanned;
+    missing += page.missing;
+    mismatched += page.mismatched;
+    if (page.isDone) break;
+    cursor = page.continueCursor;
+  }
+  return { scanned, missing, mismatched };
+}
+
+async function runBackfill(t: ReturnType<typeof identityTest>) {
+  let cursor: string | undefined;
+  let scanned = 0;
+  let patched = 0;
+  let missing = 0;
+  let mismatched = 0;
+  for (;;) {
+    const page = await t.mutation(internal.customer_queue_migration.backfill, { cursor });
+    scanned += page.scanned;
+    patched += page.patched;
+    missing += page.missing;
+    mismatched += page.mismatched;
+    if (page.isDone) break;
+    cursor = page.continueCursor;
+  }
+  return { scanned, patched, missing, mismatched };
+}
+
+test("customer groups filter before pagination, with owner, Project, sparse, archived and rollout compatibility", async () => {
   const t = identityTest(modules);
   const seed = await t.mutation(internal.seed.install, {});
   const [staff, alice, bob] = seed.sessions;
   const projectId = seed.projects[0].id;
   const otherProjectId = seed.projects[1].id;
-  const waitingId = await t.run(async ({ db }) => {
-    const original = (await db.get(seed.tickets[1]))!;
-    const { _id, _creationTime, ...row } = original;
+
+  const fixture = await t.run(async ({ db }) => {
+    const aliceOriginal = (await db.get(seed.tickets[1]))!;
+    const bobOriginal = (await db.get(seed.tickets[2]))!;
+    await db.insert("projectMembers", {
+      projectId: otherProjectId,
+      customerId: aliceOriginal.ownerCustomerId!,
+      createdAt: Date.now(),
+    });
+    const { _id: _a, _creationTime: _ac, ...row } = aliceOriginal;
+    const { _id: _b, _creationTime: _bc, ...bobRow } = bobOriginal;
+
+    // Sparse waiting Ticket buried behind 55 newer active Tickets (> maximumRowsRead: 50)
     const waiting = await db.insert("tickets", { ...row, customerQueueGroup: undefined, status: "waiting", ticketNumber: 900 });
     const active = ["new", "acknowledged", "in_progress"] as const;
-    for (let i = 0; i < 21; i++) {
-      await db.insert("tickets", { ...row, customerQueueGroup: "active", status: active[i % active.length], ticketNumber: 901 + i });
+    const activeIds: Id<"tickets">[] = [];
+    for (let i = 0; i < 55; i++) {
+      activeIds.push(await db.insert("tickets", { ...row, customerQueueGroup: "active", status: active[i % active.length], ticketNumber: 901 + i }));
     }
-    await db.insert("tickets", { ...row, customerQueueGroup: "waiting", status: "waiting", projectId: otherProjectId, projectKey: seed.projects[1].key, ticketNumber: 950 });
-    return waiting;
+    // Mismatched group value to verify audit + backfill repair both missing and incorrect groups
+    const mismatchedDone = await db.insert("tickets", { ...row, customerQueueGroup: "active", status: "done", ticketNumber: 960 });
+    // Archived Ticket for Alice in POS (must never appear in customer active queue)
+    const archived = await db.insert("tickets", {
+      ...row, customerQueueGroup: undefined, status: "waiting", lifecycle: "archived", archivedAt: Date.now(), ticketNumber: 970,
+    });
+    // Second Project (APP) Ticket for Alice
+    const otherProjectWaiting = await db.insert("tickets", {
+      ...row, customerQueueGroup: "waiting", status: "waiting", projectId: otherProjectId, projectKey: seed.projects[1].key, ticketNumber: 980,
+    });
+    // Second customer (Bob) in same Project POS
+    const bobActive = await db.insert("tickets", { ...bobRow, customerQueueGroup: "active", status: "in_progress", ticketNumber: 990 });
+    return { waiting, activeIds, mismatchedDone, archived, otherProjectWaiting, bobActive };
   });
-  const ready = () => t.query(api.tickets.customerQueueIndexReady, { token: alice, projectId });
-  expect(await ready()).toBe(false);
+
+  // Pre-backfill audit catches both missing (waiting + archived) and mismatched (mismatchedDone) rows.
+  const preAudit = await runAudit(t);
+  expect(preAudit.missing).toBe(2);
+  expect(preAudit.mismatched).toBe(1);
+
+  // Old-client readiness shim reports false while an active unbackfilled row exists for Alice in POS.
+  const ready = (token = alice, targetProject = projectId) =>
+    t.query(api.tickets.customerQueueIndexReady, { token, projectId: targetProject });
+  expect(await ready(alice, projectId)).toBe(false);
+  // Bob (no unbackfilled rows) and Alice in APP are already ready.
+  expect(await ready(bob, projectId)).toBe(true);
+  expect(await ready(alice, otherProjectId)).toBe(true);
+
+  // Before backfill, new clients calling pageTickets WITHOUT legacyCustomerGroup do NOT silently hide
+  // the unbackfilled sparse waiting Ticket (server falls back across bounded compatibility pages).
   const initial = { token: alice, projectId, lifecycle: "active" as const, paginationOpts: { numItems: 20, cursor: null as string | null } };
-  const all = await t.query(api.tickets.pageTickets, initial);
-  expect(all.page.some(row => row._id === waitingId)).toBe(false);
-  expect((await t.query(api.tickets.pageTickets, { ...initial, customerGroup: "waiting", legacyCustomerGroup: true })).page.map(row => row._id)).toEqual([waitingId]);
+  const preBackfillFirst = await t.query(api.tickets.pageTickets, { ...initial, customerGroup: "waiting" });
+  expect(preBackfillFirst.page).toEqual([]);
+  expect(preBackfillFirst.isDone).toBe(false);
+  const preBackfillAll = await drainCustomerPages(t, { token: alice, projectId, customerGroup: "waiting" });
+  expect(preBackfillAll.pages).toBe(2);
+  expect(preBackfillAll.rows.map(r => r._id)).toEqual([fixture.waiting]);
 
-  const migrate = (cursor?: string) => t.mutation(internal.customer_queue_migration.backfill, { cursor });
-  for (let result = await migrate(); !result.isDone;) result = await migrate(result.continueCursor);
-  expect(await ready()).toBe(true);
-  expect((await t.query(api.tickets.pageTickets, { ...initial, customerGroup: "waiting" })).page.map(row => row._id)).toEqual([waitingId]);
-  expect((await t.query(api.tickets.pageTickets, { ...initial, token: bob, customerGroup: "waiting" })).page.map(row => row._id)).not.toContain(waitingId);
+  // Old clients passing legacyCustomerGroup: true continue to work identically during rollout.
+  const legacyClientAll = await drainCustomerPages(t, { token: alice, projectId, customerGroup: "waiting", legacyCustomerGroup: true });
+  expect(legacyClientAll.rows.map(r => r._id)).toEqual([fixture.waiting]);
 
-  const active = { ...initial, customerGroup: "active" as const };
-  const first = await t.query(api.tickets.pageTickets, active);
-  const second = await t.query(api.tickets.pageTickets, { ...active, paginationOpts: { numItems: 20, cursor: first.continueCursor } });
-  const rows = [...first.page, ...second.page];
-  expect(rows.map(row => row.ticketNumber)).toEqual(rows.map(row => row.ticketNumber).sort((a, b) => b - a));
-  expect(new Set(rows.map(row => row._id)).size).toBe(rows.length);
-  expect(new Set(first.page.map(row => row.status))).toEqual(new Set(["new", "acknowledged", "in_progress"]));
+  // Backfill repairs both missing and mismatched rows across all pages; second run is a no-op.
+  const firstBackfill = await runBackfill(t);
+  expect(firstBackfill.missing).toBe(2);
+  expect(firstBackfill.mismatched).toBe(1);
+  expect(firstBackfill.patched).toBe(3);
+  expect((await runBackfill(t)).patched).toBe(0);
 
-  await t.mutation(api.tickets.updateTicketStatus, { token: staff, id: waitingId, status: "in_progress", expectedVersion: 0 });
-  expect((await t.query(api.tickets.pageTickets, { ...initial, customerGroup: "waiting" })).page).toEqual([]);
+  // Post-backfill audit confirms zero missing and zero mismatched rows.
+  const postAudit = await runAudit(t);
+  expect(postAudit.missing).toBe(0);
+  expect(postAudit.mismatched).toBe(0);
+  expect(await ready(alice, projectId)).toBe(true);
+
+  // After backfill, sparse waiting group resolves in ONE indexed page despite 55+ newer active Tickets.
+  const expectedWaitingIds = [fixture.waiting];
+  const postWaitingFirst = await t.query(api.tickets.pageTickets, { ...initial, customerGroup: "waiting" });
+  expect(postWaitingFirst.page.map(r => r._id)).toEqual(expectedWaitingIds);
+  expect(postWaitingFirst.isDone).toBe(true);
+
+  // Exact ordered Ticket IDs for every group (all, active, waiting, done) match the authorized fixture.
+  const expectedActiveIds = [...fixture.activeIds].reverse().concat([seed.tickets[1]]);
+  const expectedDoneIds = [fixture.mismatchedDone];
+  const expectedAllIds = [fixture.mismatchedDone, ...[...fixture.activeIds].reverse(), fixture.waiting, seed.tickets[1]];
+
+  const activeDrained = await drainCustomerPages(t, { token: alice, projectId, customerGroup: "active" });
+  expect(activeDrained.rows.map(r => r._id)).toEqual(expectedActiveIds);
+  expect(activeDrained.rows.map(r => r.ticketNumber)).toEqual(activeDrained.rows.map(r => r.ticketNumber).sort((a, b) => b - a));
+  expect(new Set(activeDrained.rows.map(r => r._id)).size).toBe(expectedActiveIds.length);
+  expect(new Set(activeDrained.rows.slice(0, 20).map(r => r.status))).toEqual(new Set(["new", "acknowledged", "in_progress"]));
+
+  const doneDrained = await drainCustomerPages(t, { token: alice, projectId, customerGroup: "done" });
+  expect(doneDrained.pages).toBe(1);
+  expect(doneDrained.rows.map(r => r._id)).toEqual(expectedDoneIds);
+
+  const allDrained = await drainCustomerPages(t, { token: alice, projectId });
+  expect(allDrained.rows.map(r => r._id)).toEqual(expectedAllIds);
+
+  // Archived Ticket, second Project Ticket and Bob's Tickets never leak into Alice's POS queue.
+  for (const forbidden of [fixture.archived, fixture.otherProjectWaiting, seed.tickets[2], fixture.bobActive]) {
+    expect(allDrained.rows.map(r => r._id)).not.toContain(forbidden);
+  }
+
+  // Second Project (APP) returns only Alice's APP Tickets; empty groups return [] in 1 page.
+  expect((await drainCustomerPages(t, { token: alice, projectId: otherProjectId, customerGroup: "waiting" })).rows.map(r => r._id))
+    .toEqual([fixture.otherProjectWaiting]);
+  const appEmpty = await t.query(api.tickets.pageTickets, { ...initial, projectId: otherProjectId, customerGroup: "active" });
+  expect(appEmpty.page).toEqual([]);
+  expect(appEmpty.isDone).toBe(true);
+
+  // Bob in same Project POS sees only his own active Tickets and empty waiting/done groups.
+  expect((await drainCustomerPages(t, { token: bob, projectId, customerGroup: "active" })).rows.map(r => r._id))
+    .toEqual([fixture.bobActive, seed.tickets[2]]);
+  expect((await t.query(api.tickets.pageTickets, { ...initial, token: bob, customerGroup: "waiting" }))).toMatchObject({ page: [], isDone: true });
+  expect((await t.query(api.tickets.pageTickets, { ...initial, token: bob, customerGroup: "done" }))).toMatchObject({ page: [], isDone: true });
+
+  // Group change (waiting -> in_progress) and undo move the Ticket atomically between indexed groups.
+  const moved = await t.mutation(api.tickets.updateTicketStatus, { token: staff, id: fixture.waiting, status: "in_progress", expectedVersion: 0 });
+  expect((await t.query(api.tickets.pageTickets, { ...initial, customerGroup: "waiting" }))).toMatchObject({ page: [], isDone: true });
+  expect((await drainCustomerPages(t, { token: alice, projectId, customerGroup: "active" })).rows.map(r => r._id))
+    .toEqual([...[...fixture.activeIds].reverse(), fixture.waiting, seed.tickets[1]]);
+
+  await t.mutation(api.tickets.undoTicketStatus, { token: staff, eventId: moved.eventId!, expectedVersion: moved.version });
+  expect((await t.query(api.tickets.pageTickets, { ...initial, customerGroup: "waiting" }))).toMatchObject({
+    page: [expect.objectContaining({ _id: fixture.waiting })],
+    isDone: true,
+  });
+
+  // Authorization & role boundaries remain enforced.
+  expect(await t.query(api.tickets.pageTickets, { ...initial, lifecycle: "archived", customerGroup: "waiting" }))
+    .toEqual({ page: [], isDone: true, continueCursor: "" });
+  await expect(t.query(api.tickets.pageTickets, { ...initial, status: "waiting" })).rejects.toThrow("INVALID_INPUT");
+  await expect(t.query(api.tickets.pageTickets, { ...initial, token: staff, customerGroup: "waiting" })).rejects.toThrow("INVALID_INPUT");
+  await expect(t.query(api.tickets.pageTickets, { ...initial, token: staff, legacyCustomerGroup: true })).rejects.toThrow("INVALID_INPUT");
+  await expect(ready(staff, projectId)).rejects.toThrow("INVALID_INPUT");
+  await expect(t.query(api.tickets.pageTickets, { ...initial, token: bob, projectId: otherProjectId, customerGroup: "waiting" }))
+    .rejects.toThrow("PROJECT_NOT_FOUND");
 });
 
 test("archive reconciliation exposes only authorized lifecycle and version for archived Tickets", async () => {
