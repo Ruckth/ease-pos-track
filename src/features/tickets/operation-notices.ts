@@ -20,10 +20,13 @@ export type Toaster = {
 let epoch = 0;
 /**
  * Closes every toast for a Project switch or sign-out, for good: work started before this call
- * (a reward read, an Undo still in flight) never shows a notice afterwards.
+ * (a reward read, an Undo still in flight) never shows a notice afterwards. The toasts on screen
+ * go at once instead of fading over the next Project (`[data-cleared]` in index.css); a timeout,
+ * swipe or close button still animates.
  */
-export function dismissNotices(toaster: { dismiss: () => unknown }) {
+export function dismissNotices(toaster: { dismiss: () => unknown }, page: Pick<ParentNode, "querySelectorAll"> | undefined = globalThis.document) {
   epoch++;
+  page?.querySelectorAll<HTMLElement>("[data-sonner-toast]").forEach(toast => { toast.dataset.cleared = ""; });
   toaster.dismiss();
 }
 /** A check that stays true until the next `dismissNotices`. Take it before work that ends in a toast. */

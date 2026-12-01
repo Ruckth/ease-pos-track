@@ -268,6 +268,12 @@
     transition-property: transform, height, box-shadow;
   }
 
+  /* A Project switch or sign-out clears the old notices at once (dismissNotices); other closes keep
+     their animation. Important: sonner's own styles are unlayered and would win over this layer. */
+  :root [data-sonner-toast][data-cleared] {
+    display: none !important;
+  }
+
   :root [data-sonner-toast][data-removed="true"] :is(.app-toast-action, .app-toast-cancel),
   :root [data-sonner-toast][data-front="false"][data-expanded="false"] :is(.app-toast-action, .app-toast-cancel) {
     visibility: hidden;

@@ -12,6 +12,13 @@ type DialogProps = {
   keepMounted?: boolean;
   dismissible?: boolean;
   initialFocus?: () => HTMLElement | null;
+  /**
+   * Scrolled-to and focused content stops below the sticky header, focus ring included. Leave it off
+   * for a dialog with a sticky footer (the composer): the padding moves focus scrolling under it.
+   */
+  clearHeader?: boolean;
+  /** Where focus goes on close when the opener has gone, for example after one dialog opened another. */
+  returnFocus?: () => HTMLElement | null;
   mobileFullScreen?: boolean;
   mobileWorkspace?: boolean;
   /** With placement "fullscreen": a full-height column on every screen size; children own their scrolling. */
@@ -24,7 +31,7 @@ type DialogProps = {
  * Closing returns focus to the opener when it is still mounted and visible
  * (for example a menu trigger); otherwise to the page's stable fallback.
  */
-function useReturnFocus(open: boolean) {
+function useReturnFocus(open: boolean, fallback?: () => HTMLElement | null) {
   const opener = React.useRef<HTMLElement | null>(null);
   const wasOpen = React.useRef(false);
   // Read before Base UI moves focus into the popup on this open transition.
@@ -36,13 +43,30 @@ function useReturnFocus(open: boolean) {
     const activeDialog = document.activeElement?.closest('[role="dialog"][data-open], [role="alertdialog"][data-open]');
     if (activeDialog && !activeDialog.contains(element)) return false;
     if (element?.isConnected && element.getClientRects().length) return element;
+    const target = fallback?.();
+    // Base UI restores focus with preventScroll, so bring a fallback into view first.
+    if (target) { target.scrollIntoView({ block: "nearest" }); return target; }
     return document.querySelector<HTMLElement>("[data-dialog-return-focus]") ?? true;
-  }, []);
+  }, [fallback]);
 }
 
-export function Dialog({ open, onOpenChange, title, description, dismissible = true, keepMounted = false, mobileFullScreen = false, mobileWorkspace = false, workspace = false, placement = "center", initialFocus, children }: DialogProps) {
+/** The header's height, plus room for a focus ring, becomes the scrolling popup's top scroll padding. */
+function useStickyEdge(enabled: boolean) {
+  const [edge, setEdge] = React.useState<HTMLDivElement | null>(null);
+  React.useEffect(() => {
+    const scroller = edge?.parentElement;
+    if (!enabled || !edge || !scroller || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => scroller.style.setProperty("scroll-padding-top", `${edge.offsetHeight + 8}px`));
+    observer.observe(edge);
+    return () => observer.disconnect();
+  }, [edge, enabled]);
+  return setEdge;
+}
+
+export function Dialog({ open, onOpenChange, title, description, dismissible = true, keepMounted = false, mobileFullScreen = false, mobileWorkspace = false, workspace = false, placement = "center", initialFocus, returnFocus, clearHeader = false, children }: DialogProps) {
   const { t } = useI18n();
-  const finalFocus = useReturnFocus(open);
+  const finalFocus = useReturnFocus(open, returnFocus);
+  const stickyEdge = useStickyEdge(clearHeader);
   const side = placement === "side";
   const [popup, setPopup] = React.useState<HTMLDivElement | null>(null);
   React.useEffect(() => {
@@ -81,7 +105,7 @@ export function Dialog({ open, onOpenChange, title, description, dismissible = t
           workspace && placement === "fullscreen" && "sm:flex sm:flex-col sm:overflow-hidden",
           "motion-safe:transition-[transform,opacity] data-ending-style:opacity-0 data-starting-style:opacity-0",
         )}>
-          <div className={cn("aurora-dialog-edge sticky top-0 z-20 flex shrink-0 items-start justify-between gap-3 border-b border-border/50 px-4 py-3.5 sm:px-5 sm:py-4", mobileWorkspace && "max-sm:items-center max-sm:px-3 max-sm:pb-1 max-sm:pt-[calc(.25rem+env(safe-area-inset-top))]")}>
+          <div ref={stickyEdge} className={cn("aurora-dialog-edge sticky top-0 z-20 flex shrink-0 items-start justify-between gap-3 border-b border-border/50 px-4 py-3.5 sm:px-5 sm:py-4", mobileWorkspace && "max-sm:items-center max-sm:px-3 max-sm:pb-1 max-sm:pt-[calc(.25rem+env(safe-area-inset-top))]")}>
             <div className="min-w-0">
               <BaseDialog.Title className={cn("break-words text-xl font-semibold leading-6 tracking-tight", mobileWorkspace && "max-sm:truncate max-sm:text-lg")}>{title}</BaseDialog.Title>
               {description ? <BaseDialog.Description className={cn("mt-1 text-sm text-muted-foreground", mobileWorkspace && "max-sm:sr-only")}>{description}</BaseDialog.Description> : null}

@@ -293,3 +293,12 @@ test("an Out / Put away switch is named by its visible word first, in English an
     }
   }
 });
+
+test("every buy button names its thing, in English and Thai", () => {
+  for (const copy of (["en", "th"] as const).map(shopCopy)) {
+    const names = CATALOGUE.map(entry => copy.forItem(copy.buyFor(copy.price(entry.price.currency, entry.price.amount)), copy.itemName(entry.itemId)));
+    assert.equal(new Set(names).size, CATALOGUE.length);
+    // The visible text leads the name, so voice control still matches it.
+    assert.ok(names[0].startsWith(copy.buyFor(copy.price(CATALOGUE[0].price.currency, CATALOGUE[0].price.amount))));
+  }
+});

@@ -20,13 +20,15 @@ function Swatch({ preset, skin }: Character) {
 }
 
 /** Four presets and three skin tones. Opens on the first visit and from the Character button. */
-export function CharacterPicker({ open, onOpenChange, current, onSave, children }: {
+export function CharacterPicker({ open, onOpenChange, current, onSave, children, returnFocus }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   current: string | null;
   onSave: (characterId: string) => Promise<unknown>;
   /** After the form, such as the owned outfits with their Out switches. */
   children?: ReactNode;
+  /** Focus on close when the opener has gone, such as the store's Show me. */
+  returnFocus?: () => HTMLElement | null;
 }) {
   const { copy } = useShopCopy();
   const [choice, setChoice] = useState<Character>(() => parseCharacter(current) ?? { preset: "ponytail", skin: 0 });
@@ -45,7 +47,7 @@ export function CharacterPicker({ open, onOpenChange, current, onSave, children 
     }
   };
   const option = "flex cursor-pointer items-center justify-center rounded-lg border has-[:checked]:border-primary has-[:checked]:bg-primary/10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring";
-  return <Dialog open={open} onOpenChange={onOpenChange} dismissible={!busy} title={copy.pickerTitle}>
+  return <Dialog open={open} onOpenChange={onOpenChange} dismissible={!busy} returnFocus={returnFocus} title={copy.pickerTitle}>
     <form className="flex flex-col gap-5" onSubmit={event => { event.preventDefault(); void save(); }}>
       <fieldset>
         <legend className="text-sm font-medium">{copy.look}</legend>

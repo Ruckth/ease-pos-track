@@ -166,3 +166,12 @@ test("a change still saving when the Project switches shows no toast and reads n
   await h.operations.status(item, "done");
   assert.equal(h.toasts.length, 1);
 });
+
+test("a Project switch or sign-out hides the toasts on screen at once", () => {
+  const shown = [{ dataset: {} as Record<string, string> }, { dataset: {} as Record<string, string> }];
+  const page = { querySelectorAll: (selector: string) => (selector === "[data-sonner-toast]" ? shown : []) } as unknown as ParentNode;
+  let dismissed = 0;
+  dismissNotices({ dismiss: () => { dismissed++; } }, page);
+  assert.deepEqual(shown.map(toast => toast.dataset.cleared), ["", ""]);
+  assert.equal(dismissed, 1);
+});

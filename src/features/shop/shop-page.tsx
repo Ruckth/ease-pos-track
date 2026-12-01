@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import type { ShopProgress } from "../../../shared/shop-contracts";
 import type { CatalogueItem } from "../../../shared/shop-rules";
@@ -70,8 +70,9 @@ export function ShopPage({ progress, onSetCharacter, onMarkSeen, onCreateTicket,
     // A failed write only replays this banner on the next visit.
     void onMarkSeen(next.seen).catch(() => undefined);
     if (!next.ended) return;
-    // Keep keyboard focus in the shop when the banner holding it goes away.
-    if (document.activeElement?.closest("[data-shop-banner]")) requestAnimationFrame(() => document.querySelector<HTMLElement>('.shop-hit[tabindex="0"]')?.focus());
+    // Keep keyboard focus in the shop when the banner holding it goes away. Move it before the
+    // banner unmounts: once the focused button is gone, the dialog would take focus to its top.
+    if (document.activeElement?.closest("[data-shop-banner]")) document.querySelector<HTMLElement>('.shop-hit[tabindex="0"]')?.focus();
     setStarted(false);
   };
 
@@ -93,6 +94,11 @@ export function ShopPage({ progress, onSetCharacter, onMarkSeen, onCreateTicket,
     if (home.kind === "character") openPicker(); else openRoom(home.area);
   };
   const detail = room && roomDetail(progress, room.area);
+  // One shop dialog can open another (Show me, View in store) and unmount the button that opened
+  // it, so each falls back to a shop control on close: never to the Ticket board behind the shop.
+  const storeButton = useRef<HTMLButtonElement>(null);
+  const characterButton = useRef<HTMLButtonElement>(null);
+  const areaButton = (area: MapArea) => () => document.querySelector<HTMLElement>(`.shop-hit[data-area="${area}"]`);
 
   return <div className="flex flex-col gap-4">
     <div className="flex flex-col gap-3 rounded-xl bg-[#17142e] p-3 text-[#f1ecfc] sm:flex-row sm:items-center sm:gap-4">
@@ -110,8 +116,8 @@ export function ShopPage({ progress, onSetCharacter, onMarkSeen, onCreateTicket,
         </span>
         <span className="inline-flex items-center gap-1.5 text-[#b3abd6]"><TokenIcon />{copy.tokens(progress.tokens)}</span>
         <div className="ml-auto flex gap-2 font-sans">
-          {hasStore && <Button type="button" variant="outline" className="min-h-11 border-white/20 bg-transparent text-[#f1ecfc] hover:bg-white/10 hover:text-[#f1ecfc]" onClick={() => setStoreTab("sale")}>{copy.store}</Button>}
-          <Button type="button" variant="outline" className="min-h-11 border-white/20 bg-transparent text-[#f1ecfc] hover:bg-white/10 hover:text-[#f1ecfc]" onClick={openPicker}>{copy.character}</Button>
+          {hasStore && <Button ref={storeButton} type="button" variant="outline" className="min-h-11 border-white/20 bg-transparent text-[#f1ecfc] hover:bg-white/10 hover:text-[#f1ecfc]" onClick={() => setStoreTab("sale")}>{copy.store}</Button>}
+          <Button ref={characterButton} type="button" variant="outline" className="min-h-11 border-white/20 bg-transparent text-[#f1ecfc] hover:bg-white/10 hover:text-[#f1ecfc]" onClick={openPicker}>{copy.character}</Button>
         </div>
       </div>
     </div>
@@ -153,15 +159,15 @@ export function ShopPage({ progress, onSetCharacter, onMarkSeen, onCreateTicket,
       </ul>
     </section>
 
-    {room && detail && <RoomDetailSheet open={room.open} onOpenChange={open => setRoom({ ...room, open })} detail={detail} tier={tier}
+    {room && detail && <RoomDetailSheet open={room.open} onOpenChange={open => setRoom({ ...room, open })} detail={detail} tier={tier} returnFocus={areaButton(room.area)}
       itemAction={store && (row => <ItemSwitch row={row} progress={progress} roomOpen={detail.open} pending={store.pendingOut.get(row.item.itemId)} onSetOut={store.setItemOut} />)}>
       {hasStore && detail.items.some(row => !row.owned) && <Button type="button" size="touch" variant="outline" className="self-start"
         onClick={() => { setRoom({ ...room, open: false }); setStoreTab("sale"); }}>{copy.viewInStore}</Button>}
     </RoomDetailSheet>}
-    <CharacterPicker key={pickerKey} open={picker} onOpenChange={setPicker} current={progress.characterId} onSave={onSetCharacter}>
+    <CharacterPicker key={pickerKey} open={picker} onOpenChange={setPicker} current={progress.characterId} onSave={onSetCharacter} returnFocus={() => characterButton.current}>
       {store && <Wardrobe progress={progress} pending={store.pendingOut} onSetOut={store.setItemOut} />}
     </CharacterPicker>
     {store && <StoreDialog staffId={store.staffId} tab={storeTab} onTabChange={setStoreTab} onClose={() => setStoreTab(null)} progress={progress}
-      actions={store.actions} stale={store.stale} onFailure={store.onFailure} onShow={showItem} />}
+      actions={store.actions} stale={store.stale} onFailure={store.onFailure} onShow={showItem} returnFocus={() => storeButton.current} />}
   </div>;
 }
