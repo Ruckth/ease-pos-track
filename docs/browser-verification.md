@@ -11,6 +11,7 @@ cleared provider credentials and blocked non-loopback traffic.
 | --- | --- | --- |
 | `pnpm test:browser` | Bootstrap stages, all workflow and accessibility checks, then the Ticket Explorer harness check | Varies with suite size |
 | `pnpm test:browser --grep "<pattern>"` | Bootstrap, then only matching workflow/accessibility tests (Explorer skipped) | ~1 min + tests |
+| `pnpm test:browser --suite customer-queue` | Bootstrap, then customer queue layout, filters and search in `tests/browser/customer-queue.test.ts`. CI runs these in the workspace shard. | ~1 min + tests |
 | `pnpm test:explore` | Bootstrap, then the seeded draft exploration (default seeds 1,2,3) | ~1 min |
 | `pnpm test:visual --repeat 3` | Builds and serves the synthetic Explorer harness, then compares three states across three captures | ~30 s |
 | `pnpm browser:evidence summary` | Stages, failing checks, screenshots and local trace commands from the last run | instant |

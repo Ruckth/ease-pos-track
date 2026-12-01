@@ -58,7 +58,8 @@ async function main() {
       const grep = process.env.BROWSER_GREP;
       // Composer tests take roughly as long as the remaining workflows once the
       // smaller suites and Explorer are included with the composer.
-      const files = [
+      const customerQueue = "tests/browser/customer-queue.test.ts";
+      const files = suite === "customer-queue" ? [customerQueue] : [
         ...(suite !== "workspace" ? [
           "tests/browser/workflows-composer.test.ts",
           "tests/browser/accessibility.test.ts",
@@ -66,14 +67,14 @@ async function main() {
           "tests/browser/components.test.ts",
           "tests/browser/encoders.test.ts",
         ] : []),
-        ...(suite !== "composer" ? ["tests/browser/workflows.test.ts"] : []),
+        ...(suite !== "composer" ? ["tests/browser/workflows.test.ts", customerQueue] : []),
         // Before/after screenshots of real routes run only when a label is given.
         ...(suite !== "workspace" && process.env.EVIDENCE_LABEL ? ["tests/browser/evidence.test.ts"] : []),
       ];
       const workflows = await run("workflows", ["tsx", "--tsconfig", "tsconfig.test.json", "--test", "--test-concurrency=1",
         ...(grep ? [`--test-name-pattern=${grep}`] : []), ...files]);
       // Run Explorer even if the workflow tests failed so both produce evidence.
-      const explorer = grep || suite === "workspace" ? 0 : await run("explorer", ["tsx", "tests/browser/explorer-check.mjs"]);
+      const explorer = !grep && (suite === "workflows" || suite === "composer") ? await run("explorer", ["tsx", "tests/browser/explorer-check.mjs"]) : 0;
       process.exitCode = workflows || explorer;
     }
   } finally {
