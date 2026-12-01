@@ -12,6 +12,11 @@ type DialogProps = {
   keepMounted?: boolean;
   dismissible?: boolean;
   initialFocus?: () => HTMLElement | null;
+  /**
+   * Scrolled-to and focused content stops below the sticky header, focus ring included. Leave it off
+   * for a dialog with a sticky footer (the composer): the padding moves focus scrolling under it.
+   */
+  clearHeader?: boolean;
   /** Where focus goes on close when the opener has gone, for example after one dialog opened another. */
   returnFocus?: () => HTMLElement | null;
   mobileFullScreen?: boolean;
@@ -45,26 +50,23 @@ function useReturnFocus(open: boolean, fallback?: () => HTMLElement | null) {
   }, [fallback]);
 }
 
-/**
- * The header sticks to the top of the scrolling popup. Its height becomes the popup's scroll padding,
- * so content that is scrolled to or focused (Tab, a returned focus) stops below it, not behind it.
- */
-function useStickyEdge() {
+/** The header's height, plus room for a focus ring, becomes the scrolling popup's top scroll padding. */
+function useStickyEdge(enabled: boolean) {
   const [edge, setEdge] = React.useState<HTMLDivElement | null>(null);
   React.useEffect(() => {
     const scroller = edge?.parentElement;
-    if (!edge || !scroller || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => scroller.style.setProperty("scroll-padding-top", `${edge.offsetHeight}px`));
+    if (!enabled || !edge || !scroller || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => scroller.style.setProperty("scroll-padding-top", `${edge.offsetHeight + 8}px`));
     observer.observe(edge);
     return () => observer.disconnect();
-  }, [edge]);
+  }, [edge, enabled]);
   return setEdge;
 }
 
-export function Dialog({ open, onOpenChange, title, description, dismissible = true, keepMounted = false, mobileFullScreen = false, mobileWorkspace = false, workspace = false, placement = "center", initialFocus, returnFocus, children }: DialogProps) {
+export function Dialog({ open, onOpenChange, title, description, dismissible = true, keepMounted = false, mobileFullScreen = false, mobileWorkspace = false, workspace = false, placement = "center", initialFocus, returnFocus, clearHeader = false, children }: DialogProps) {
   const { t } = useI18n();
   const finalFocus = useReturnFocus(open, returnFocus);
-  const stickyEdge = useStickyEdge();
+  const stickyEdge = useStickyEdge(clearHeader);
   const side = placement === "side";
   const [popup, setPopup] = React.useState<HTMLDivElement | null>(null);
   React.useEffect(() => {

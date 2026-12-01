@@ -42,7 +42,7 @@ export function ShopDialog({ open, staffId, onClose, onCreateTicket }: { open: b
   };
   if (!open) return null;
   const loading = <p role="status" className="text-sm text-muted-foreground">{t("syncing")}</p>;
-  return <Dialog open placement="fullscreen" onOpenChange={onClose} title={copy.title}>
+  return <Dialog open placement="fullscreen" clearHeader onOpenChange={onClose} title={copy.title}>
     {progress === undefined ? loading : progress === null ? <p>{copy.unavailable}</p> : <Suspense fallback={loading}>
       <ShopPage progress={progress} onCreateTicket={onCreateTicket} onGoToTickets={onClose}
         onSetCharacter={characterId => actions.setCharacter({ characterId })} onMarkSeen={level => actions.markSeen({ level })}

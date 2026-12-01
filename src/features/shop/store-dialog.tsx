@@ -61,7 +61,7 @@ export function StoreDialog({ staffId, tab, onTabChange, onClose, progress, acti
   const price = confirm && copy.price(confirm.item.price.currency, confirm.item.price.amount);
 
   return <>
-    <Dialog open={tab !== null} onOpenChange={open => { if (!open) onClose(); }} placement="side" mobileFullScreen returnFocus={returnFocus}
+    <Dialog open={tab !== null} onOpenChange={open => { if (!open) onClose(); }} placement="side" mobileFullScreen clearHeader returnFocus={returnFocus}
       title={copy.storeTitle} description={copy.tiers[storeTier(progress.level)]}>
       <div className="flex flex-col gap-4">
         <div className="space-y-1">
