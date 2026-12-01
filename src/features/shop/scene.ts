@@ -9,11 +9,17 @@ import type { MapArea } from "./shop-view";
  * rises with it, so every 44 px button still fits inside the scene.
  */
 export type Box = { top: number; right: number; bottom: number; left: number; floor?: number };
-/** `max` is a width in percent: a longer tag wraps so it stays over its own button. */
-export type Point = { top: number; left?: number; right?: number; max?: number };
+/**
+ * `max` is a width in percent: a longer tag wraps so it stays over its own button. `above` is that
+ * button's bottom edge (`bottom` percent or `floor` px up from the scene's bottom, whichever is
+ * higher): the tag rises with it on short scenes, so a tap on the phone's icon marker hits the button.
+ */
+export type Point = { top: number; left?: number; right?: number; max?: number; above?: Pick<Box, "bottom"> & { floor: number } };
 
 /** The `.shop-hit` minimum width and height. */
 export const HIT_MIN = 44;
+/** A tag's height to keep clear above `above`: the 24 px phone marker plus 2 px. */
+export const TAG_CLEAR = 26;
 
 export type ScenePlace = {
   /** The button hit area. Small areas get a 44 px minimum in CSS. */
@@ -38,9 +44,9 @@ const bay = (left: number, right: number, hit: Partial<Box> = {}): ScenePlace =>
  * their floors (the Front desk stacks over the jar), instead of growing past the scene's edge.
  */
 export const SCENE: Record<MapArea, ScenePlace> = {
-  street: { hit: { top: 80.5, right: 0, bottom: 0, left: 78, floor: 0 }, tag: { top: 87, right: 2.5 } },
+  street: { hit: { top: 80.5, right: 0, bottom: 0, left: 78, floor: 0 }, tag: { top: 87, right: 2.5, above: { bottom: 0, floor: 0 } } },
   // As wide as the jar allows, so the "Arcade · later" tag sits over the Arcade's own button.
-  arcade: { hit: { top: 56, right: 84.4, bottom: 19.5, left: 0, floor: HIT_MIN }, tag: { top: 71, left: 1.5, max: 13.9 } },
+  arcade: { hit: { top: 56, right: 84.4, bottom: 19.5, left: 0, floor: HIT_MIN }, tag: { top: 71, left: 1.5, max: 13.9, above: { bottom: 19.5, floor: HIT_MIN } } },
   // Stack the Front desk and jar targets so both stay 44 px wide on narrow scenes.
   front_desk: bay(10.3, 62.6, { bottom: 44.5, floor: 2 * HIT_MIN }),
   workbench: bay(37.4, 27.4),
@@ -90,8 +96,9 @@ export function spriteStyle({ src, x, y, w, h }: Sprite): CSSProperties {
 export const boxStyle = ({ top, right, bottom, left, floor }: Box, min = 0): CSSProperties => floor === undefined
   ? { top: `${top}%`, right: `${right}%`, bottom: `${bottom}%`, left: `${left}%` }
   : { top: `min(${top}%, calc(100% - ${floor + min}px))`, right: `${right}%`, bottom: `max(${bottom}%, ${floor}px)`, left: `${left}%` };
-export const pointStyle = ({ top, left, right, max }: Point): CSSProperties => ({
-  top: `${top}%`, left: left === undefined ? undefined : `${left}%`, right: right === undefined ? undefined : `${right}%`,
+export const pointStyle = ({ top, left, right, max, above }: Point): CSSProperties => ({
+  top: above ? `min(${top}%, calc(100% - max(${above.bottom}%, ${above.floor}px) - ${TAG_CLEAR}px))` : `${top}%`,
+  left: left === undefined ? undefined : `${left}%`, right: right === undefined ? undefined : `${right}%`,
   ...max !== undefined && { maxWidth: `${max}%`, whiteSpace: "normal" },
 });
 export const clipStyle = ({ top, right, bottom, left }: Box): CSSProperties =>

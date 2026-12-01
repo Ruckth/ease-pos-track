@@ -87,7 +87,9 @@ export function StoreDialog({ staffId, tab, onTabChange, onClose, progress, acti
         </div>
         {/* A newer catalogue or rate locks buying and swapping on both tabs until a reload. */}
         {stale && <FailureNote failure={{ code: stale, reload: true, keepRequest: false }} />}
-        <div id="shop-store-panel" role="tabpanel" aria-labelledby={`shop-store-tab-${tab ?? "sale"}`} className="flex flex-col gap-4">
+        {/* A Tab stop of its own, so Tab reaches the panel even when every offer in it is disabled. */}
+        <div id="shop-store-panel" role="tabpanel" tabIndex={0} aria-labelledby={`shop-store-tab-${tab ?? "sale"}`}
+          className="flex flex-col gap-4 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           {tab === "tokens"
             ? <TokenTab staffId={staffId} bolts={progress.bolts} cards={tokenCards(progress)} locked={stale !== null} exchange={actions.exchangeTokens} onBuy={startBuy} onShow={onShow} onFailure={onFailure} />
             : storeSections(progress).map(section => <section key={section.tier} aria-labelledby={`shop-tier-${section.tier}`} className="flex flex-col gap-2">

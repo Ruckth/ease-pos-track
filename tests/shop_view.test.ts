@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { levelForExp, nextLevelAt, LEVELS, unlockedAreas } from "../shared/shop-rules";
 import type { ShopProgress } from "../shared/shop-contracts";
-import { HIT_MIN, JAR, SCENE, SIDEWALK_SPOTS, type Box } from "../src/features/shop/scene";
+import { HIT_MIN, JAR, SCENE, SIDEWALK_SPOTS, TAG_CLEAR, type Box } from "../src/features/shop/scene";
 import {
   acknowledgeBanner, areaStates, chipState, characterId, currentBanner, levelPercent, MAP_AREAS, NEW_RUN, opensAt, parseCharacter,
   pendingMoments, roomDetail, storeTier,
@@ -247,4 +247,21 @@ test("characters round-trip through the wire ID and reject anything else", () =>
   assert.deepEqual(parseCharacter("curls:2"), { preset: "curls", skin: 2 });
   assert.equal(characterId({ preset: "messy", skin: 0 }), "messy:0");
   for (const bad of [null, "", "curls:3", "cap:0", "bob", "bob:1:2", " bob:1"]) assert.equal(parseCharacter(bad), null, String(bad));
+});
+
+test("on a phone, the Lamp Post Supply and Arcade icon markers sit inside their own buttons", () => {
+  // Phones hide the name tags and show a 24 px icon marker for these two (shop-scene.css).
+  const MARKER = 24;
+  for (const [viewport, width] of Object.entries(SCENE_WIDTHS).filter(([, width]) => width < 620 - 32)) {
+    const height = width * 720 / 1080, px = (pct: number, of: number) => pct * of / 100;
+    for (const area of ["street", "arcade"] as const) {
+      const { hit, tag } = SCENE[area], box = drawn(hit, width);
+      const top = tag!.above
+        ? Math.min(px(tag!.top, height), height - Math.max(px(tag!.above.bottom, height), tag!.above.floor) - TAG_CLEAR)
+        : px(tag!.top, height);
+      const left = tag!.left !== undefined ? px(tag!.left, width) : width - px(tag!.right!, width) - MARKER;
+      assert.ok(top >= px(box.top, height) && top + MARKER <= height - px(box.bottom, height), `${area} marker leaves its button vertically at ${viewport} px`);
+      assert.ok(left >= px(box.left, width) && left + MARKER <= width - px(box.right, width), `${area} marker leaves its button horizontally at ${viewport} px`);
+    }
+  }
 });

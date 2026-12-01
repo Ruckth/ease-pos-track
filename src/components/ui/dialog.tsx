@@ -38,7 +38,10 @@ function useReturnFocus(open: boolean, fallback?: () => HTMLElement | null) {
     const activeDialog = document.activeElement?.closest('[role="dialog"][data-open], [role="alertdialog"][data-open]');
     if (activeDialog && !activeDialog.contains(element)) return false;
     if (element?.isConnected && element.getClientRects().length) return element;
-    return fallback?.() ?? document.querySelector<HTMLElement>("[data-dialog-return-focus]") ?? true;
+    const target = fallback?.();
+    // Base UI restores focus with preventScroll, so bring a fallback into view first.
+    if (target) { target.scrollIntoView({ block: "nearest" }); return target; }
+    return document.querySelector<HTMLElement>("[data-dialog-return-focus]") ?? true;
   }, [fallback]);
 }
 
