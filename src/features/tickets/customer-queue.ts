@@ -1,7 +1,19 @@
 import { ticketCustomerQueueGroup } from "../../../shared/ticket-state";
+import type { Id } from "@convex/_generated/dataModel";
 import type { TicketSummary } from "../../../shared/ticket-contracts";
 
 export type CustomerQueueFilter = "all" | "active" | "waiting" | "done";
+
+export function customerQueuePageArgs(
+  projectId: Id<"projects"> | undefined,
+  filter: CustomerQueueFilter,
+  enabled = true,
+) {
+  if (!projectId || !enabled) return "skip" as const;
+  return filter === "all"
+    ? { projectId, lifecycle: "active" as const }
+    : { projectId, lifecycle: "active" as const, customerGroup: filter };
+}
 
 export function customerSearchScope(filter: CustomerQueueFilter) {
   return {

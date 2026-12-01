@@ -222,6 +222,7 @@ export const PUBLIC_REGISTRATIONS: Record<string, string> = {
   "retention.ts:progress": "actorQuery",
   "retention.ts:requeueFailed": "ownerMutation",
   "shop.ts:markSeen": "staffMutation",
+  "shop.ts:myChipProgress": "staffQuery",
   "shop.ts:myProgress": "staffQuery",
   "shop.ts:setCharacter": "staffMutation",
   "shop.ts:transitionReward": "staffQuery",

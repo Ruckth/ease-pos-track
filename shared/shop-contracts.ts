@@ -1,12 +1,16 @@
-export type ShopProgress = {
-  opened: boolean; openedAt: number | null;
-  characterId: string | null;                 // "ponytail:0" … "curls:2"; null shows the picker
+export type ShopChipProgress = {
+  opened: boolean;
   exp: number; level: number; levelFloor: number; nextLevelAt: number | null;
+  seenLevel: number;                          // 0 until the opening moment has played
+};
+
+export type ShopProgress = ShopChipProgress & {
+  openedAt: number | null;
+  characterId: string | null;                 // "ponytail:0" … "curls:2"; null shows the picker
   bolts: number;                              // signed; below 0 means owed
   tokens: number;
   unlocked: string[];                         // AreaId values
   openings: { areaId: string; at: number; ticketRef: string | null }[];
-  seenLevel: number;                          // 0 until the opening moment has played
   inventory: { itemId: string; out: boolean; version: number }[];
   versions: { level: number; catalogue: number; rate: number };
 };

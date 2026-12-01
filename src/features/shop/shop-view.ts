@@ -1,5 +1,5 @@
 import { CATALOGUE, LEVELS, rewardFor, type AreaId, type CatalogueItem } from "../../../shared/shop-rules";
-import { CHARACTER_ID, type ShopProgress } from "../../../shared/shop-contracts";
+import { CHARACTER_ID, type ShopChipProgress, type ShopProgress } from "../../../shared/shop-contracts";
 
 /** Areas drawn on the map, in scene and keyboard order. */
 export const MAP_AREAS = ["street", "arcade", "front_desk", "workbench", "parts_room", "sidewalk", "rooftop"] as const satisfies readonly AreaId[];
@@ -26,7 +26,7 @@ export type ChipState =
   | { kind: "open"; level: number; exp: number; next: number | null; percent: number; fresh: boolean };
 
 /** The nav chip. It never shows Bolts. */
-export function chipState(progress: ShopProgress): ChipState {
+export function chipState(progress: ShopChipProgress): ChipState {
   if (!progress.opened) return { kind: "closed" };
   return { kind: "open", level: progress.level, exp: progress.exp, next: progress.nextLevelAt, percent: levelPercent(progress), fresh: progress.level > progress.seenLevel };
 }

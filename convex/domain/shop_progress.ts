@@ -6,7 +6,7 @@ import type { Actor } from "../authz";
 import {
   CATALOGUE_VERSION, LEVEL_VERSION, LEVELS, RATE_VERSION, levelForExp, nextLevelAt, unlockedAreas,
 } from "../../shared/shop-rules";
-import { CHARACTER_ID, type ShopProgress, type StatusReward } from "../../shared/shop-contracts";
+import { CHARACTER_ID, type ShopChipProgress, type ShopProgress, type StatusReward } from "../../shared/shop-contracts";
 import { formatTicketNumber } from "../../shared/ticket-numbers";
 import { readableTicket } from "./operations";
 import { readProfile, readWallet } from "./shop_rewards";
@@ -14,24 +14,36 @@ import { readProfile, readWallet } from "./shop_rewards";
 type ShopDb = QueryCtx | MutationCtx;
 type ShopActor = Actor<Id<"customers">>;
 
+function chipProgress(profile: Awaited<ReturnType<typeof readProfile>>, exp: number): ShopChipProgress {
+  const level = levelForExp(exp);
+  return {
+    opened: profile?.openedAt !== undefined, exp, level,
+    levelFloor: LEVELS.find(row => row.level === level)?.exp ?? 0, nextLevelAt: nextLevelAt(level),
+    seenLevel: profile?.seenLevel ?? 0,
+  };
+}
+
+export async function readChipProgress(ctx: ShopDb, staffId: Id<"staff">): Promise<ShopChipProgress> {
+  const [profile, wallet] = await Promise.all([readProfile(ctx, staffId), readWallet(ctx, staffId)]);
+  return chipProgress(profile, wallet.exp);
+}
+
 export async function readProgress(ctx: ShopDb, actor: ShopActor, staffId: Id<"staff">): Promise<ShopProgress> {
   const [profile, wallet, inventory] = await Promise.all([
     readProfile(ctx, staffId),
     readWallet(ctx, staffId),
     ctx.db.query("shopInventory").withIndex("by_staff_item", q => q.eq("staffId", staffId)).collect(),
   ]);
-  const opened = profile?.openedAt !== undefined;
-  const level = levelForExp(wallet.exp);
+  const chip = chipProgress(profile, wallet.exp);
   const openings = await Promise.all((profile?.openings ?? []).map(async ({ areaId, at, ticketId }) => {
     // Only a Ticket the caller can still read is named; purging or out-of-scope Tickets show no reference.
     const ticket = ticketId && await readableTicket(ctx, actor, ticketId);
     return { areaId, at, ticketRef: ticket ? formatTicketNumber(ticket.ticketNumber, ticket.projectKey) : null };
   }));
   return {
-    opened, openedAt: profile?.openedAt ?? null, characterId: profile?.characterId ?? null,
-    exp: wallet.exp, level, levelFloor: LEVELS.find(row => row.level === level)?.exp ?? 0, nextLevelAt: nextLevelAt(level),
+    ...chip, openedAt: profile?.openedAt ?? null, characterId: profile?.characterId ?? null,
     bolts: wallet.bolts, tokens: wallet.tokens,
-    unlocked: unlockedAreas(opened, level), openings, seenLevel: profile?.seenLevel ?? 0,
+    unlocked: unlockedAreas(chip.opened, chip.level), openings,
     inventory: inventory.map(({ itemId, out, version }) => ({ itemId, out, version })),
     versions: { level: LEVEL_VERSION, catalogue: CATALOGUE_VERSION, rate: RATE_VERSION },
   };
