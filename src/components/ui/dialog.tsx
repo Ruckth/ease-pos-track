@@ -45,9 +45,26 @@ function useReturnFocus(open: boolean, fallback?: () => HTMLElement | null) {
   }, [fallback]);
 }
 
+/**
+ * The header sticks to the top of the scrolling popup. Its height becomes the popup's scroll padding,
+ * so content that is scrolled to or focused (Tab, a returned focus) stops below it, not behind it.
+ */
+function useStickyEdge() {
+  const [edge, setEdge] = React.useState<HTMLDivElement | null>(null);
+  React.useEffect(() => {
+    const scroller = edge?.parentElement;
+    if (!edge || !scroller || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => scroller.style.setProperty("scroll-padding-top", `${edge.offsetHeight}px`));
+    observer.observe(edge);
+    return () => observer.disconnect();
+  }, [edge]);
+  return setEdge;
+}
+
 export function Dialog({ open, onOpenChange, title, description, dismissible = true, keepMounted = false, mobileFullScreen = false, mobileWorkspace = false, workspace = false, placement = "center", initialFocus, returnFocus, children }: DialogProps) {
   const { t } = useI18n();
   const finalFocus = useReturnFocus(open, returnFocus);
+  const stickyEdge = useStickyEdge();
   const side = placement === "side";
   const [popup, setPopup] = React.useState<HTMLDivElement | null>(null);
   React.useEffect(() => {
@@ -86,7 +103,7 @@ export function Dialog({ open, onOpenChange, title, description, dismissible = t
           workspace && placement === "fullscreen" && "sm:flex sm:flex-col sm:overflow-hidden",
           "motion-safe:transition-[transform,opacity] data-ending-style:opacity-0 data-starting-style:opacity-0",
         )}>
-          <div className={cn("aurora-dialog-edge sticky top-0 z-20 flex shrink-0 items-start justify-between gap-3 border-b border-border/50 px-4 py-3.5 sm:px-5 sm:py-4", mobileWorkspace && "max-sm:items-center max-sm:px-3 max-sm:pb-1 max-sm:pt-[calc(.25rem+env(safe-area-inset-top))]")}>
+          <div ref={stickyEdge} className={cn("aurora-dialog-edge sticky top-0 z-20 flex shrink-0 items-start justify-between gap-3 border-b border-border/50 px-4 py-3.5 sm:px-5 sm:py-4", mobileWorkspace && "max-sm:items-center max-sm:px-3 max-sm:pb-1 max-sm:pt-[calc(.25rem+env(safe-area-inset-top))]")}>
             <div className="min-w-0">
               <BaseDialog.Title className={cn("break-words text-xl font-semibold leading-6 tracking-tight", mobileWorkspace && "max-sm:truncate max-sm:text-lg")}>{title}</BaseDialog.Title>
               {description ? <BaseDialog.Description className={cn("mt-1 text-sm text-muted-foreground", mobileWorkspace && "max-sm:sr-only")}>{description}</BaseDialog.Description> : null}
